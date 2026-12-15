@@ -1,2 +1,5 @@
-# destroyer-strike
-Destroyer Strike - a mobile-friendly battleship dice game you can play in your browser
+# Destroyer Strike
+
+A solo casino-cabinet battleship game you can install and play offline.
+
+Play: https://juicedagod.github.io/destroyer-strike/

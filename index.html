@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#140608">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Destroyer Strike is a solo casino-cabinet battleship game.">
+<title>Destroyer Strike</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23140810' width='32' height='32' rx='6'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23e8bc54' stroke-width='2'/%3E%3Cpath d='M8 18h16l-2 3H10z' fill='%23e8bc54'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#120608;color:#f3e6d0;font-family:system-ui,sans-serif}
+html,body{position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+input,textarea{user-select:text;-webkit-user-select:text;font-size:16px}
+button,input{font-family:inherit;touch-action:manipulation}
+button{cursor:pointer}
+[hidden]{display:none!important}
+#app{height:100dvh;max-height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden;background:radial-gradient(120% 70% at 50% -10%,#4a1822 0%,transparent 42%),linear-gradient(180deg,#241014,#120608 36%,#0c0608)}
+#splash,#gate{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));background:radial-gradient(80% 50% at 50% 0%,#5a1824,transparent 50%),#140608;overflow:hidden}
+#splash{z-index:50}
+.marquee{position:relative;width:min(100%,460px);border-radius:12px 12px 4px 4px;background:linear-gradient(180deg,#6a1824,#2a0810 42%,#14060a);border:2px solid #e0b44a;box-shadow:0 0 14px rgba(224,180,74,.45),inset 0 0 18px rgba(255,70,90,.28);text-align:center;padding:3px 42px 5px}
+.bulbs{height:8px;margin:1px 8px 2px;background:radial-gradient(circle at 4px 4px,#fff6c8 2.2px,#e0a020 3.1px,transparent 4px) 0 0/14px 8px repeat-x;filter:drop-shadow(0 0 3px #ffd36a);animation:chase 1.1s linear infinite}
+@keyframes chase{to{background-position:14px 0}}
+.marquee h1,.logo{font-size:15px;letter-spacing:.16em;font-weight:900;color:#ffe7a0;text-shadow:0 0 8px rgba(255,210,100,.85),0 2px 0 #4a2008}
+.tag{font-size:10px;letter-spacing:.18em;color:#f0c7a0;opacity:.8;margin-top:2px}
+#vol{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:#ffe7a0;padding:10px}
+#vol svg{width:100%;height:100%;display:block}
+#candle{position:absolute;left:8px;top:2px;width:14px;height:22px;border-radius:3px 3px 2px 2px;background:#2a140c;box-shadow:inset 0 0 0 1px #5a4030;z-index:2}
+#candle i{display:block;width:8px;height:8px;margin:3px auto 0;border-radius:50%;background:#3a2418}
+.alarm #candle{background:#3a1008}
+.alarm #candle i{background:#ffef9a;box-shadow:0 0 10px 4px #ffb000,0 0 18px 8px rgba(255,40,0,.7);animation:blink .28s steps(2) infinite}
+@keyframes blink{50%{filter:hue-rotate(40deg) brightness(1.4)}}
+#cabinet{flex:1;min-height:0;display:flex;flex-direction:column;gap:3px;padding:4px 6px 4px;position:relative}
+#wallet{display:block;width:100%;min-height:44px;border-radius:8px;border:1px solid rgba(224,180,74,.45);background:#1a0c10;color:#f0d7a4;font-size:11px;letter-spacing:.02em;padding:6px 8px;text-align:left}
+.bezel{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:16px;background:linear-gradient(180deg,#8d8478 0%,#efe6da 16%,#6e665c 42%,#d4ccc0 72%,#3e3832 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 16px rgba(0,0,0,.45)}
+.glass{flex:1;min-height:0;display:flex;flex-direction:column;gap:2px;border-radius:10px;padding:4px;position:relative;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#16445c,#071018 62%);box-shadow:inset 0 0 30px rgba(0,0,0,.65),inset 0 0 0 2px #071820}
+.glass:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;background:linear-gradient(115deg,rgba(255,255,255,.16),transparent 26%,transparent 62%,rgba(255,255,255,.05))}
+#status{position:relative;z-index:5;min-height:16px;text-align:center;font-size:11px;letter-spacing:.08em;color:#b7e9ff;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#legend{position:relative;z-index:5;display:flex;justify-content:space-between;gap:2px;min-height:16px;font-size:10px;color:#d5ecf8;letter-spacing:.04em}
+#legend span{display:flex;align-items:center;gap:2px;opacity:.9}
+#legend i{width:6px;height:6px;border-radius:1px;background:rgba(255,255,255,.2);display:inline-block}
+#legend i.on{background:#fff;box-shadow:0 0 4px #fff}
+#legend .s0 i.on{background:#7fd4ff}#legend .s1 i.on{background:#7df0b8}#legend .s2 i.on{background:#ffd27a}#legend .s3 i.on{background:#ff9ab6}
+#legend .sunk{color:#ffb0a0}
+.board-wrap{flex:1;min-height:0;container-type:size;position:relative;z-index:1}
+.board{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100cqw,100cqh);height:min(100cqw,100cqh);display:grid;grid-template-columns:13px repeat(6,1fr);grid-template-rows:13px repeat(6,1fr);gap:2px}
+.co{display:grid;place-items:center;font-size:9px;color:#7fb4c8;font-weight:700}
+.cell{border-radius:4px;background:#0c4e68;min-width:0;min-height:0;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),inset 0 5px 6px rgba(255,255,255,.05)}
+.cell.s0{background:#1c86bf}.cell.s1{background:#1c9a62}.cell.s2{background:#c88814}.cell.s3{background:#c43d68}
+.cell.hit:after,.cell.sunk:after{content:"";position:absolute;inset:15%;background:radial-gradient(circle,#fff 0 12%,#ffd15a 30%,#ff4a1a 58%,transparent 72%);border-radius:50%}
+.cell.sunk{background:#4a0c0c!important;box-shadow:inset 0 0 8px #ff2a00,0 0 8px rgba(255,60,0,.45)}
+.cell.miss:after{content:"";position:absolute;inset:20%;border:2px solid rgba(220,245,255,.85);border-radius:50%;box-shadow:0 0 6px rgba(180,230,255,.75)}
+.cell.pop{animation:pop .28s ease-out}
+@keyframes pop{0%{transform:scale(.6);filter:brightness(2)}100%{transform:scale(1)}}
+.dice{position:relative;z-index:5;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px}
+.die{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;font:800 20px/1 ui-monospace,monospace;background:#f4f1ea;color:#1a1208;box-shadow:inset 0 -5px 0 rgba(0,0,0,.15),0 3px 0 #2a2018}
+.die.red{background:#c5161d;color:#fff}
+.die.rolling{animation:tumble .12s linear infinite}
+@keyframes tumble{50%{transform:rotateX(70deg) scaleY(.86)}}
+.die.land{animation:land .22s ease-out}
+@keyframes land{0%{transform:scale(1.28) rotate(-8deg)}100%{transform:none}}
+.msl{min-width:74px;text-align:center;color:#d8f4ff;font-size:12px;font-weight:800;letter-spacing:.06em}
+.msl b{display:block;font:800 16px/1 ui-monospace,monospace;color:#fff;text-shadow:0 0 8px rgba(120,220,255,.8)}
+.banner{position:absolute;left:8px;right:8px;top:38%;z-index:6;text-align:center;padding:8px 6px;border-radius:10px;background:rgba(0,0,0,.72);border:2px solid #ffd56a;color:#ffe7a0;animation:pop .25s ease-out}
+.banner strong{display:block;font-size:22px;letter-spacing:.12em}
+.banner em{display:block;font-style:normal;font-size:12px;color:#fff}
+.banner.jack{border-color:#fff;color:#fff;background:rgba(80,20,0,.82);box-shadow:0 0 24px #ffb000}
+.meters{display:grid;grid-template-columns:1.2fr .8fr 1fr;gap:4px}
+.meters div{background:#140000;border-radius:6px;padding:2px 4px 3px;text-align:center;box-shadow:inset 0 0 0 1px #4a1818,inset 0 0 10px rgba(255,0,0,.18)}
+.meters span{display:block;font-size:8px;letter-spacing:.14em;color:#ff8a8a}
+.meters b{display:block;font:800 16px/1.1 ui-monospace,monospace;color:#ff3a3a;text-shadow:0 0 6px rgba(255,40,40,.85);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meters small{display:block;font-size:9px;color:#ffb0b0}
+.meters .bump b{animation:pop .2s ease-out}
+.deck{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
+.deck button{grid-column:span 3;min-height:46px;border-radius:8px;border:1px solid rgba(255,255,255,.18);color:#fff;font-weight:800;font-size:11px;letter-spacing:.04em;position:relative;padding:10px 2px 4px;text-shadow:0 1px 0 #000;box-shadow:0 3px 0 #1a0a0c,inset 0 1px 0 rgba(255,255,255,.35)}
+.deck button:active{transform:translateY(2px);box-shadow:0 1px 0 #1a0a0c}
+.deck button:disabled{filter:saturate(.4) brightness(.55);box-shadow:none}
+.deck .play{grid-column:span 6;font-size:16px;background:linear-gradient(#ff3b3b,#9a0c10);box-shadow:0 3px 0 #4a0004,0 0 16px rgba(255,40,40,.75),inset 0 1px 0 rgba(255,255,255,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;gap:1px}
+.deck .play small{font-size:8px;letter-spacing:.14em;font-weight:800;opacity:.85}
+.deck .bet,.deck .max{background:linear-gradient(#243a72,#101a36)}
+.deck .cash{background:linear-gradient(#e2b43a,#8a6410);color:#1a1004;text-shadow:none}
+.deck .bill{background:linear-gradient(#2f9a4a,#0e5a28)}
+.deck .denom,.deck .help{background:linear-gradient(#3a3438,#1a1618)}
+.lamp{position:absolute;top:4px;left:50%;width:7px;height:7px;margin-left:-3px;border-radius:50%;background:#2a1a14;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)}
+button:not(:disabled) .lamp{background:#fff6d0;box-shadow:0 0 6px #fff}
+.pulse{animation:blink .2s steps(2) 3}
+.gate-card{width:min(100%,420px);margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.gate-card h2{font-size:20px;line-height:1.25;text-align:center}
+.hint{font-size:12px;color:#e7c8b0;text-align:center;line-height:1.35}
+.gate-card input,.field{width:100%;min-height:48px;border-radius:10px;border:2px solid #e0b44a;background:#1a0c10;color:#ffe7a0;text-align:center;font-weight:800;padding:8px}
+.bills{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.btn{min-height:46px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(#6a2430,#3a1018);color:#fff;font-weight:800;padding:8px 10px}
+.btn.gold{background:linear-gradient(#f0d080,#a87820);color:#1a1004}
+.btn.ghost{background:#241418}
+.btn:disabled{opacity:.4}
+.err{min-height:16px;color:#ff8d7a;font-size:12px;text-align:center}
+#overlay{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.sheet{width:min(100%,480px);max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;background:linear-gradient(180deg,#2a1218,#14080c);border:2px solid #e0b44a;border-radius:16px 16px 12px 12px;padding:12px;box-shadow:0 0 24px rgba(0,0,0,.5)}
+.sheet h2{font-size:16px;letter-spacing:.12em;text-align:center;color:#ffe7a0;margin-bottom:6px}
+.sheet h3{font-size:13px;margin:8px 0 4px;color:#f0d7a4}
+.sheet p,.sheet li{font-size:13px;line-height:1.35;color:#f3e6d0}
+.sheet ol,.sheet ul{padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.row b{font-variant-numeric:tabular-nums;color:#ffe7a0}
+.acts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.acts.row2{flex-direction:row;flex-wrap:wrap}
+.acts.row2 .btn{flex:1}
+.ticket{margin:8px auto;width:min(100%,280px);background:#f7f1e4;color:#1a120c;border-radius:4px;padding:10px 12px 12px;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.25);animation:print .45s ease-out}
+@keyframes print{from{transform:translateY(-16px);opacity:.2}to{transform:none;opacity:1}}
+.ticket .t-brand{font-size:11px;letter-spacing:.14em;font-weight:900}
+.ticket .t-kind{font-size:10px;letter-spacing:.16em;margin:2px 0 6px}
+.ticket .t-amt{font:800 28px/1 ui-monospace,monospace}
+.ticket .t-date,.ticket .t-id,.ticket .t-foot{font-size:11px;margin-top:4px}
+.ticket .t-id{letter-spacing:.08em;font-weight:800}
+.hp{text-align:center}
+.hp .hp-amt{font:800 32px/1 ui-monospace,monospace;color:#ff3a3a;text-shadow:0 0 10px rgba(255,40,40,.8);margin:4px 0}
+.attendant{display:flex;gap:8px;align-items:center;text-align:left;background:#1a0c10;border-radius:12px;padding:8px;margin:8px 0}
+.attendant svg{width:64px;height:78px;flex:none}
+.attendant p{font-size:13px}
+.log{max-height:140px;overflow:auto;margin-top:6px;font-size:11px}
+.log div{display:flex;justify-content:space-between;gap:6px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+#toast{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(12px);background:#1a0c10;color:#ffe7a0;border:1px solid #e0b44a;border-radius:999px;padding:8px 14px;font-size:13px;z-index:70;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:25;overflow:hidden}
+.spark{position:absolute;width:6px;height:6px;border-radius:50%;margin:-3px}
+.ring{position:absolute;width:10px;height:10px;margin:-5px;border:2px solid rgba(220,245,255,.9);border-radius:50%}
+.coin{position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c8,#e0a020 60%,#8a6410);box-shadow:0 0 4px #ffd36a}
+.glass.shake{animation:shake .35s linear}
+.glass.shakebig{animation:shake .55s linear}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+.attract .bulbs{animation-duration:.35s}
+.attract #status{animation:blink 1s steps(2) infinite}
+.rocket{position:absolute;width:14px;height:6px;border-radius:0 6px 6px 0;background:linear-gradient(#fff,#ffb000);box-shadow:0 0 8px #ffd36a}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="splash">
+    <div class="marquee"><div class="bulbs"></div><h1>DESTROYER STRIKE</h1><div class="tag">NAVAL STRIKE MACHINE</div></div>
+  </div>
+  <div id="gate" hidden></div>
+  <div id="cabinet" hidden>
+    <div id="candle" aria-hidden="true"><i></i></div>
+    <header class="marquee">
+      <div class="bulbs"></div>
+      <h1>DESTROYER STRIKE</h1>
+      <button id="vol" type="button" aria-label="Sound"></button>
+    </header>
+    <button id="wallet" type="button" data-act="wallet"></button>
+    <div class="bezel">
+      <div class="glass" id="glass">
+        <div id="status" aria-live="polite"></div>
+        <div id="legend"></div>
+        <div class="board-wrap"><div class="board" id="board"></div></div>
+        <div class="dice">
+          <div class="die red" id="dieL">A</div>
+          <div class="die" id="dieN">1</div>
+          <div class="msl">MSL<b id="msl">4</b></div>
+        </div>
+        <div id="banner" class="banner" hidden></div>
+      </div>
+      <div class="meters">
+        <div><span>CREDITS</span><b id="mCred">0</b><small id="mCredDol">$0.00</small></div>
+        <div><span>BET</span><b id="mBet">0</b><small id="mBetDol">$0.00</small></div>
+        <div><span>WIN</span><b id="mWin">0</b><small id="mWinDol">$0.00</small></div>
+      </div>
+    </div>
+    <div class="deck">
+      <button type="button" class="bet" data-act="bet" id="bet"><i class="lamp"></i>BET ONE</button>
+      <button type="button" class="play" id="play"><i class="lamp"></i><b id="playL">PLAY</b><small id="playS"></small></button>
+      <button type="button" class="max" data-act="max" id="max"><i class="lamp"></i>MAX BET</button>
+      <button type="button" class="cash" data-act="cash" id="cash"><i class="lamp"></i><b id="cashL">CASH OUT</b></button>
+      <button type="button" class="bill" data-act="bill" id="bill"><i class="lamp"></i>BILL IN</button>
+      <button type="button" class="denom" data-act="denom" id="denom"><i class="lamp"></i><b id="denomL">25¢</b></button>
+      <button type="button" class="help" data-act="help" id="help"><i class="lamp"></i>HELP</button>
+    </div>
+  </div>
+  <div id="overlay" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" role="status"></div>
+  <div id="fx"></div>
+</div>
+<script>
+const KEY = 'destroyer-strike-v1';
+const MAX_CENTS = 99999999999999;
+const ATM_FEE = 599;
+const MARKER_LIMIT = 250000;
+const HAND_PAY = 200000;
+const NAMES = ['Patrol', 'Destroyer', 'Cruiser', 'Battleship'];
+const SIZES = [2, 3, 3, 4];
+const PAY = { p2: 2, d2: 1, d3: 3, b2: 1, b3: 2, b4: 10, f2: 5, f3: 20, f4: 250 };
+const DENOMS = [
+  { c: 1, label: '1¢', bets: [40, 80, 100, 200, 500, 1000] },
+  { c: 5, label: '5¢', bets: [8, 20, 40, 80, 200, 400] },
+  { c: 25, label: '25¢', bets: [2, 4, 8, 20, 40, 80] },
+  { c: 100, label: '$1', bets: [1, 2, 5, 10, 25, 50] },
+  { c: 500, label: '$5', bets: [1, 2, 4, 8, 12, 20] }
+];
+const BILLS = [100, 500, 1000, 2000, 5000, 10000];
+const FAST = /[?&]fast=1/.test(location.search);
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (id) => document.getElementById(id);
+
+let S;
+let sheets = [];
+let gate = null;
+let pendingPocket = null;
+let navIntent = null;
+let firingLock = false;
+let rapid = false;
+let holdTimer = 0;
+let lastPlayPointer = 0;
+let lastPointer = 0;
+let winShown = 0;
+let diceLock = false;
+let attractTimer = 0;
+let attractTick = 0;
+let bellTimer = 0;
+let toastTimer = 0;
+let actx = null;
+let noiseBuf = null;
+
+function freshLife() {
+  return { bills: 0, ticketsIn: 0, ticketsOut: 0, wagered: 0, won: 0, rounds: 0, biggest: 0, fees: 0, atm: 0, advances: 0, repaid: 0, handpays: 0, netClosed: 0 };
+}
+function defaultState() {
+  return {
+    v: 1, active: false, startedAt: 0, startingPocket: 0, baseOnHand: 0, baseDebt: 0,
+    pocket: 0, machine: 0, denom: 25, betIdx: 1, tickets: [], debt: 0, mute: false,
+    session: freshLife(), life: freshLife(), log: [], handpay: null, round: null,
+    lastSummary: null, ticketSeq: 0, lastWin: 0, lastGrid: null, lastShips: null, lastHits: [], lastRolls: []
+  };
+}
+function num(v) { return Number.isFinite(v) ? v : 0; }
+function load() {
+  S = defaultState();
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!raw || typeof raw !== 'object') return;
+    Object.assign(S, raw);
+    S.pocket = num(S.pocket); S.machine = num(S.machine); S.debt = num(S.debt);
+    S.startingPocket = num(S.startingPocket); S.baseOnHand = num(S.baseOnHand); S.baseDebt = num(S.baseDebt);
+    S.session = Object.assign(freshLife(), raw.session || {});
+    S.life = Object.assign(freshLife(), raw.life || {});
+    S.tickets = Array.isArray(raw.tickets) ? raw.tickets.filter((t) => t && t.id && num(t.cents) > 0) : [];
+    S.log = Array.isArray(raw.log) ? raw.log.slice(0, 200) : [];
+    if (!DENOMS.some((d) => d.c === S.denom)) S.denom = 25;
+    if (S.round && S.round.phase === 'deal') S.round.phase = 'firing';
+    winShown = num(S.lastWin);
+  } catch (e) { S = defaultState(); }
+}
+function save() {
+  const data = {
+    v: 1, active: S.active, startedAt: S.startedAt, startingPocket: S.startingPocket,
+    baseOnHand: S.baseOnHand, baseDebt: S.baseDebt, pocket: S.pocket, machine: S.machine,
+    denom: S.denom, betIdx: S.betIdx, tickets: S.tickets, debt: S.debt, mute: S.mute,
+    session: S.session, life: S.life, log: S.log.slice(0, 200), handpay: S.handpay,
+    round: S.round, lastSummary: S.lastSummary, ticketSeq: S.ticketSeq, lastWin: S.lastWin,
+    lastGrid: S.lastGrid, lastShips: S.lastShips, lastHits: S.lastHits, lastRolls: S.lastRolls
+  };
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+}
+function money(cents) {
+  cents = Math.round(num(cents));
+  const neg = cents < 0;
+  const a = Math.abs(cents);
+  return (neg ? '-' : '') + '$' + Math.floor(a / 100).toLocaleString('en-US') + '.' + String(a % 100).padStart(2, '0');
+}
+function parseMoney(str) {
+  const s = String(str == null ? '' : str).trim().replace(/[$,\s]/g, '');
+  if (!/^\d+(\.\d{0,2})?$/.test(s)) return null;
+  const cents = Math.round(Number(s) * 100);
+  if (!Number.isFinite(cents) || cents < 0 || cents > MAX_CENTS) return null;
+  return cents;
+}
+function ticketSum() { return S.tickets.reduce((a, t) => a + t.cents, 0); }
+function onHand() { return S.pocket + ticketSum() + S.machine; }
+function sessionNet() {
+  return onHand() - num(S.baseOnHand) - num(S.session.atm) - (S.debt - num(S.baseDebt)) - num(S.session.fees);
+}
+function lifeNet() { return num(S.life.netClosed) + (S.active ? sessionNet() : 0); }
+function denom() { return DENOMS.find((d) => d.c === S.denom) || DENOMS[2]; }
+function betCredits() {
+  const d = denom();
+  const i = Math.max(0, Math.min(d.bets.length - 1, S.betIdx || 0));
+  return d.bets[i];
+}
+function credits() { return Math.floor(S.machine / S.denom); }
+function minBetCents() { return denom().bets[0] * S.denom; }
+function log(type, cents, note) {
+  S.log.unshift({ t: Date.now(), type, cents: num(cents), note: note || '' });
+  if (S.log.length > 200) S.log.length = 200;
+}
+function stamp(t) {
+  return new Date(t || Date.now()).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+function wait(ms) { return new Promise((r) => setTimeout(r, (FAST || REDUCE) ? Math.min(ms, 12) : ms)); }
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+function setStatus(msg) { $('status').textContent = msg; }
+function idleStatus() { return S.machine < minBetCents() ? 'INSERT MONEY' : 'PRESS PLAY'; }
+
+function audio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function tone(freq, dur, type, vol, slide) {
+  if (S.mute) return;
+  const c = audio();
+  const t = c.currentTime;
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, slide), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(c.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol, freq) {
+  if (S.mute) return;
+  const c = audio();
+  if (!noiseBuf) {
+    const len = Math.floor(c.sampleRate * 0.25);
+    noiseBuf = c.createBuffer(1, len, c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = c.currentTime;
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = c.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = freq || 800;
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(c.destination);
+  src.start(t); src.stop(t + dur);
+}
+function sndClick() { tone(520, 0.04, 'square', 0.04); }
+function sndBill() { noise(0.18, 0.08, 300); setTimeout(() => tone(180, 0.08, 'square', 0.05), 160); }
+function sndPrint() { let i = 0; const id = setInterval(() => { noise(0.03, 0.05, 1800); if (++i > 8) clearInterval(id); }, 45); }
+function sndTick() { tone(240 + Math.random() * 80, 0.03, 'square', 0.03); }
+function sndHit() { tone(420, 0.12, 'sawtooth', 0.06, 880); noise(0.1, 0.05, 600); }
+function sndMiss() { noise(0.14, 0.07, 240); tone(140, 0.1, 'sine', 0.04); }
+function sndSink() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle', 0.07), i * 70)); }
+function sndCoin() { tone(1600 + Math.random() * 400, 0.04, 'square', 0.03); }
+function sndBig() { [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'square', 0.05), i * 80)); }
+function sndJack() { sndBig(); setTimeout(sndBig, 400); }
+function sndBell() { tone(880, 0.18, 'square', 0.06); tone(1320, 0.22, 'triangle', 0.04); }
+function buzz(p) { if (S.mute || !navigator.vibrate) return; try { navigator.vibrate(p); } catch (e) {} }
+function startBell() {
+  if (S.mute || bellTimer || !S.handpay) return;
+  const ring = () => { if (!S.handpay || S.mute) { stopBell(); return; } sndBell(); buzz([80, 40, 80]); };
+  ring();
+  bellTimer = setInterval(ring, 900);
+}
+function stopBell() { if (bellTimer) clearInterval(bellTimer); bellTimer = null; }
+
+function score(ships) {
+  let mult = 0, sunk = 0;
+  const lines = [];
+  ships.forEach((s, i) => {
+    let add = 0, how = '';
+    if (s.size === 2) { if (s.hits >= 2) { add = PAY.p2; how = 'sunk'; } }
+    else if (s.size === 3) {
+      if (s.hits >= 3) { add = PAY.d3; how = 'sunk'; }
+      else if (s.hits >= 2) { add = PAY.d2; how = '2 hits'; }
+    } else if (s.hits >= 4) { add = PAY.b4; how = 'sunk'; }
+    else if (s.hits >= 3) { add = PAY.b3; how = '3 hits'; }
+    else if (s.hits >= 2) { add = PAY.b2; how = '2 hits'; }
+    if (how === 'sunk') sunk++;
+    if (add) { mult += add; lines.push(NAMES[i] + ' ' + how + ' ' + add + '×'); }
+  });
+  if (sunk >= 2) {
+    const add = sunk === 2 ? PAY.f2 : sunk === 3 ? PAY.f3 : PAY.f4;
+    mult += add;
+    lines.push((sunk === 4 ? 'Fleet jackpot ' : 'Fleet ' + sunk + ' sunk ') + add + '×');
+  }
+  return { mult, sunk, lines, jackpot: sunk === 4 };
+}
+function dealFleet() {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const grid = Array.from({ length: 6 }, () => Array(6).fill(null));
+    const ships = [];
+    let okAll = true;
+    for (let id = 0; id < 4; id++) {
+      const size = SIZES[id];
+      let placed = false;
+      for (let t = 0; t < 60 && !placed; t++) {
+        const h = Math.random() < 0.5;
+        const r0 = (Math.random() * (h ? 6 : 7 - size)) | 0;
+        const c0 = (Math.random() * (h ? 7 - size : 6)) | 0;
+        const cells = [];
+        let ok = true;
+        for (let i = 0; i < size; i++) {
+          const r = h ? r0 : r0 + i, c = h ? c0 + i : c0;
+          if (grid[r][c] !== null) { ok = false; break; }
+          cells.push([r, c]);
+        }
+        if (!ok) continue;
+        cells.forEach(([r, c]) => { grid[r][c] = id; });
+        ships.push({ size, hits: 0 });
+        placed = true;
+      }
+      if (!placed) { okAll = false; break; }
+    }
+    if (okAll) return { grid, ships };
+  }
+  const grid = Array.from({ length: 6 }, () => Array(6).fill(null));
+  [[0, 0, 0, 1], [1, 2, 0, 1], [2, 3, 3, 1], [3, 5, 1, 1]].forEach(([id, r, c, h]) => {
+    for (let i = 0; i < SIZES[id]; i++) grid[h ? r : r][h ? c + i : c] = id;
+    if (!h) for (let i = 0; i < SIZES[id]; i++) grid[r + i][c] = id;
+  });
+  return { grid, ships: SIZES.map((size) => ({ size, hits: 0 })) };
+}
+function missilePrice() {
+  const base = score(S.round.ships).mult;
+  const grid = S.round.grid;
+  let extra = 0;
+  const N = FAST ? 12 : 36;
+  for (let n = 0; n < N; n++) {
+    const hits = new Set(S.round.hits);
+    const ships = S.round.ships.map((s) => ({ size: s.size, hits: s.hits }));
+    let m = 1, guard = 0;
+    while (m > 0 && guard++ < 80) {
+      const r = (Math.random() * 6) | 0, c = (Math.random() * 6) | 0;
+      const id = grid[r][c], k = r + ',' + c;
+      if (id !== null && !hits.has(k)) {
+        hits.add(k); ships[id].hits++; m++;
+        if (ships.every((s) => s.hits >= s.size)) break;
+      } else m--;
+    }
+    extra += Math.max(0, score(ships).mult - base);
+  }
+  return Math.max(1, Math.round((extra / N) * 1.12 * S.round.betCredits));
+}
+function remember() {
+  if (!S.round) return;
+  S.lastGrid = S.round.grid;
+  S.lastShips = S.round.ships.map((s) => ({ size: s.size, hits: s.hits }));
+  S.lastHits = S.round.hits.slice();
+  S.lastRolls = S.round.rolls.slice();
+}
+function radiusFor(g, r, c, id) {
+  const u = r > 0 && g[r - 1][c] === id;
+  const d = r < 5 && g[r + 1][c] === id;
+  const l = c > 0 && g[r][c - 1] === id;
+  const rt = c < 5 && g[r][c + 1] === id;
+  const R = '7px', Z = '2px';
+  return [(u || l) ? Z : R, (u || rt) ? Z : R, (d || rt) ? Z : R, (d || l) ? Z : R].join(' ');
+}
+function buildBoard() {
+  const b = $('board');
+  let html = '<i class="co"></i>' + [1, 2, 3, 4, 5, 6].map((n) => '<i class="co">' + n + '</i>').join('');
+  for (let r = 0; r < 6; r++) {
+    html += '<i class="co">' + 'ABCDEF'[r] + '</i>';
+    for (let c = 0; c < 6; c++) html += '<div class="cell" data-r="' + r + '" data-c="' + c + '"></div>';
+  }
+  b.innerHTML = html;
+}
+function paintBoard() {
+  const g = (S.round && S.round.grid) || S.lastGrid;
+  const ships = (S.round && S.round.ships) || S.lastShips;
+  const hits = new Set((S.round && S.round.hits) || S.lastHits || []);
+  const rolls = new Set((S.round && S.round.rolls) || S.lastRolls || []);
+  document.querySelectorAll('.cell').forEach((el) => {
+    const r = +el.dataset.r, c = +el.dataset.c;
+    const id = g ? g[r][c] : null;
+    const key = r + ',' + c;
+    el.className = 'cell';
+    el.style.borderRadius = '';
+    if (g && id !== null && id !== undefined) {
+      el.classList.add('s' + id);
+      el.style.borderRadius = radiusFor(g, r, c, id);
+      const ship = ships && ships[id];
+      if (ship && ship.hits >= ship.size) el.classList.add('sunk');
+      else if (hits.has(key)) el.classList.add('hit');
+    } else if (rolls.has(key)) el.classList.add('miss');
+  });
+}
+function paintLegend() {
+  const ships = (S.round && S.round.ships) || [{ size: 2, hits: 0 }, { size: 3, hits: 0 }, { size: 3, hits: 0 }, { size: 4, hits: 0 }];
+  const tags = ['PT', 'DS', 'CR', 'BB'];
+  $('legend').innerHTML = ships.map((s, i) => {
+    let p = '';
+    for (let k = 0; k < s.size; k++) p += '<i class="' + (k < s.hits ? 'on' : '') + '"></i>';
+    const sunk = S.round && s.hits >= s.size;
+    return '<span class="s' + i + (sunk ? ' sunk' : '') + '">' + tags[i] + p + '</span>';
+  }).join('');
+}
+function fit(el, text) {
+  el.textContent = text;
+  el.style.fontSize = text.length > 9 ? '11px' : text.length > 6 ? '14px' : '16px';
+}
+function render() {
+  const d = denom();
+  const bet = betCredits();
+  const idle = !S.round && !S.handpay && !S.celebrating && !S.busy;
+  $('wallet').textContent = walletText();
+  fit($('mCred'), credits().toLocaleString('en-US'));
+  $('mCredDol').textContent = money(S.machine);
+  fit($('mBet'), bet.toLocaleString('en-US'));
+  $('mBetDol').textContent = money(bet * S.denom);
+  const winCr = S.denom ? Math.floor(winShown / S.denom) : 0;
+  fit($('mWin'), winCr.toLocaleString('en-US'));
+  $('mWinDol').textContent = money(winShown);
+  $('denomL').textContent = d.label;
+  $('msl').textContent = S.round ? String(S.round.missiles) : '4';
+  let play = 'PLAY', sub = '';
+  if (S.handpay) play = 'LOCK';
+  else if (S.celebrating) { play = 'SKIP'; sub = ''; }
+  else if (S.round && S.round.phase === 'deal') play = 'DEAL';
+  else if (S.round && S.round.phase === 'firing') { play = 'FIRE'; sub = 'HOLD'; }
+  else if (S.round && S.round.phase === 'buy') { play = 'BUY'; sub = S.round.price + ' CR'; }
+  $('playL').textContent = play;
+  $('playS').textContent = sub;
+  $('cashL').textContent = (S.round && S.round.phase === 'buy') ? 'TAKE WIN' : 'CASH OUT';
+  $('bet').disabled = !idle;
+  $('max').disabled = !idle;
+  $('denom').disabled = !idle;
+  const buyOk = S.round && S.round.phase === 'buy' && S.machine >= S.round.price * S.denom;
+  $('play').disabled = !!(S.handpay || (S.round && S.round.phase === 'deal') || (S.round && S.round.phase === 'buy' && !buyOk) || (!S.round && !S.celebrating && S.machine < bet * S.denom));
+  $('cash').disabled = S.handpay || S.celebrating || S.busy || (S.round ? S.round.phase !== 'buy' : S.machine <= 0);
+  $('bill').disabled = S.handpay || S.celebrating || S.busy || (S.round && S.round.phase === 'firing');
+  $('help').disabled = S.handpay || S.busy;
+  $('wallet').disabled = S.handpay || S.busy;
+  $('vol').innerHTML = S.mute
+    ? '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zm13 1l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  $('vol').setAttribute('aria-pressed', S.mute ? 'true' : 'false');
+  document.getElementById('cabinet').classList.toggle('alarm', !!S.handpay);
+  paintLegend();
+  paintBoard();
+  if (!diceLock && !S.round && !S.celebrating && !sheets.length && !gate) resetAttract();
+}
+function walletText() {
+  let s = 'PKT ' + money(S.pocket) + '  ·  TIX ' + money(ticketSum());
+  if (S.debt > 0) s += '  ·  OWE ' + money(S.debt);
+  else s += '  ·  #' + (S.active ? S.session.rounds : S.life.rounds) + '  ·  BEST ' + money(S.active ? S.session.biggest : S.life.biggest);
+  return s;
+}
+function resetAttract() {
+  $('cabinet').classList.remove('attract');
+  clearTimeout(attractTimer);
+  clearInterval(attractTick);
+  if (gate || S.round || S.handpay || S.celebrating || sheets.length) return;
+  attractTimer = setTimeout(() => {
+    if (gate || S.round || S.handpay || sheets.length) return;
+    $('cabinet').classList.add('attract');
+    const lines = S.machine < minBetCents()
+      ? ['INSERT MONEY', 'BILL IN TO PLAY', 'DESTROYER STRIKE']
+      : ['DESTROYER STRIKE', 'PRESS PLAY TO FIRE', 'SINK THE FLEET', 'HOLD FIRE TO RAPID'];
+    let i = 0;
+    const run = () => { if ($('cabinet').classList.contains('attract')) setStatus(lines[i++ % lines.length]); };
+    run();
+    attractTick = setInterval(run, 1500);
+  }, FAST ? 20000 : 8000);
+}
+
+function showSheet() {
+  const ov = $('overlay');
+  if (!sheets.length) { ov.hidden = true; $('sheet').innerHTML = ''; return; }
+  ov.hidden = false;
+  $('sheet').innerHTML = sheets[sheets.length - 1].html;
+}
+function openSheet(html, opts) {
+  sheets.push({ html, lock: !!(opts && opts.lock), kind: opts && opts.kind });
+  showSheet();
+  history.pushState({ ds: (opts && opts.lock) ? 'lock' : 'sheet' }, '');
+  resetAttract();
+}
+function replaceSheet(html) {
+  if (!sheets.length) return openSheet(html);
+  sheets[sheets.length - 1].html = html;
+  showSheet();
+}
+function closeTop() {
+  if (!sheets.length) return;
+  const ds = history.state && history.state.ds;
+  if (ds === 'sheet' || ds === 'lock') history.back();
+  else { sheets.pop(); showSheet(); }
+}
+function cleanupRoundNav() {
+  if (!S.round && !S.celebrating && !S.handpay && !sheets.length && history.state && history.state.ds === 'round') {
+    navIntent = 'cleanup';
+    history.back();
+  }
+}
+function err(msg) {
+  const e = $('sheet-err') || $('gate-err');
+  if (e) e.textContent = msg || '';
+}
+function billsHtml(act) {
+  return '<div class="bills">' + BILLS.map((c) =>
+    '<button type="button" class="btn" data-act="' + act + '" data-cents="' + c + '"' + (c > S.pocket && act !== 'atm-pick' && act !== 'adv-pick' ? ' disabled' : '') + '>' + money(c) + '</button>'
+  ).join('') + '</div>';
+}
+function fieldHtml(id, placeholder) {
+  return '<input class="field" id="' + id + '" inputmode="decimal" autocomplete="off" placeholder="' + placeholder + '">';
+}
+
+function paintGate() {
+  const g = $('gate');
+  g.hidden = false;
+  $('cabinet').hidden = true;
+  const carried = [];
+  if (S.machine > 0) carried.push(money(S.machine) + ' still credited on the machine');
+  if (ticketSum() > 0) carried.push(money(ticketSum()) + ' in tickets');
+  if (S.debt > 0) carried.push(money(S.debt) + ' marker still owed');
+  let last = '';
+  if (S.lastSummary) last = 'Last session you walked in with ' + money(S.lastSummary.walkedIn) + ' and walked out with ' + money(S.lastSummary.walkedOut) + '.';
+  if (gate === 'pocket') {
+    g.innerHTML = '<div class="marquee"><div class="bulbs"></div><div class="logo">DESTROYER STRIKE</div><div class="tag">PLAY MONEY · THIS PHONE ONLY</div></div>'
+      + '<form class="gate-card" id="gform"><h2>How much cash do you have in your pocket?</h2>'
+      + (carried.length ? '<p class="hint">' + carried.join(' · ') + '</p>' : '')
+      + (last ? '<p class="hint">' + last + '</p>' : '')
+      + '<input id="amt" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="Pocket cash" placeholder="0.00"' + (pendingPocket != null ? ' value="' + (pendingPocket / 100).toFixed(2) + '"' : '') + '>'
+      + '<p class="err" id="gate-err"></p><button class="btn gold" id="gate-go" type="submit">Continue</button></form>';
+    $('gform').addEventListener('submit', (e) => { e.preventDefault(); onPocket(); });
+    return;
+  }
+  const bills = BILLS.map((c) => '<button type="button" class="btn" data-act="sit-bill" data-cents="' + c + '"' + (c > pendingPocket ? ' disabled' : '') + '>' + money(c) + '</button>').join('');
+  g.innerHTML = '<div class="marquee"><div class="bulbs"></div><div class="logo">DESTROYER STRIKE</div></div><div class="gate-card">'
+    + '<h2>How much goes into the machine?</h2><p class="hint">Pocket ' + money(pendingPocket) + '. The rest stays on you. You can insert more later.</p>'
+    + (pendingPocket <= 0 ? '<p class="hint">Your pockets are empty. Sit down and use the ATM if you want cash.</p>' : '<div class="bills">' + bills + '</div>')
+    + fieldHtml('sit-amt', 'Custom amount')
+    + '<p class="err" id="gate-err"></p>'
+    + '<button type="button" class="btn gold" data-act="sit-custom">Insert this amount</button>'
+    + '<button type="button" class="btn ghost" id="insert-skip" data-act="sit-skip">Don\'t insert yet</button></div>';
+}
+function onPocket() {
+  const cents = parseMoney($('amt').value);
+  if (cents === null) { err('Enter an amount, like 100 or 0.'); return; }
+  pendingPocket = cents;
+  gate = 'insert';
+  paintGate();
+  history.pushState({ ds: 'insert' }, '');
+}
+function sitDown(cents) {
+  if (cents > pendingPocket) { err('That is more than you have in pocket.'); return; }
+  S.active = true;
+  S.startedAt = Date.now();
+  S.startingPocket = pendingPocket;
+  S.pocket = pendingPocket;
+  S.session = freshLife();
+  if (cents > 0) {
+    S.pocket -= cents;
+    S.machine += cents;
+    S.session.bills += cents;
+    S.life.bills += cents;
+    log('bill-in', cents, 'Opening bill');
+    sndBill();
+  }
+  S.baseDebt = S.debt;
+  S.baseOnHand = onHand();
+  log('session-start', pendingPocket, 'Pocket declared');
+  save();
+  gate = null;
+  if (history.state && history.state.ds === 'insert') { navIntent = 'cabinet'; history.back(); }
+  else showCabinet();
+}
+function showCabinet() {
+  gate = null;
+  $('gate').hidden = true;
+  $('gate').innerHTML = '';
+  $('cabinet').hidden = false;
+  if (S.round) history.pushState({ ds: 'round' }, '');
+  render();
+  setStatus(S.round ? (S.round.phase === 'buy' ? 'OUT OF MISSILES' : 'FIRE') : idleStatus());
+  if (S.handpay) openHandpay();
+  resetAttract();
+}
+
+function newTicket(cents, kind) {
+  S.ticketSeq = (S.ticketSeq || 0) + 1;
+  const p = (n) => String(Math.floor(Math.abs(n)) % 10000).padStart(4, '0');
+  const id = p(Date.now() / 1000) + '-' + p(S.ticketSeq) + '-' + p(Math.random() * 10000) + '-' + p(Math.random() * 10000);
+  return { id, cents, at: Date.now(), kind };
+}
+function insertMoney(cents, note) {
+  if (cents <= 0) return 'Enter an amount.';
+  if (cents > S.pocket) return 'Not enough pocket cash.';
+  if (S.machine > MAX_CENTS - cents) return 'The meter cannot hold that much.';
+  S.pocket -= cents;
+  S.machine += cents;
+  S.session.bills += cents;
+  S.life.bills += cents;
+  log('bill-in', cents, note || 'Bill');
+  save();
+  sndBill();
+  return '';
+}
+function insertTicket(id) {
+  const i = S.tickets.findIndex((t) => t.id === id);
+  if (i < 0) return;
+  const t = S.tickets.splice(i, 1)[0];
+  S.machine += t.cents;
+  S.session.ticketsIn += t.cents;
+  S.life.ticketsIn += t.cents;
+  log('ticket-in', t.cents, t.id);
+  save();
+  sndBill();
+}
+function cashOut(cents) {
+  if (cents <= 0) return null;
+  if (cents > S.machine) return null;
+  S.machine -= cents;
+  const ticket = newTicket(cents, 'cashout');
+  S.tickets.push(ticket);
+  S.session.ticketsOut += cents;
+  S.life.ticketsOut += cents;
+  log('ticket-out', cents, ticket.id);
+  save();
+  sndPrint();
+  return ticket;
+}
+function redeemTicket(id) {
+  const i = S.tickets.findIndex((t) => t.id === id);
+  if (i < 0) return;
+  const t = S.tickets.splice(i, 1)[0];
+  S.pocket += t.cents;
+  log('redeem', t.cents, t.id);
+  save();
+  sndBill();
+}
+function atm(cents) {
+  if (cents <= 0) return 'Enter an amount.';
+  if (S.pocket > MAX_CENTS - cents) return 'Pocket cannot hold that much.';
+  S.pocket += cents;
+  S.session.atm += cents;
+  S.life.atm += cents;
+  S.session.fees += ATM_FEE;
+  S.life.fees += ATM_FEE;
+  log('atm', cents, 'Dispensed ' + money(cents) + ' · fee ' + money(ATM_FEE));
+  save();
+  sndBill();
+  return '';
+}
+function advance(cents) {
+  if (cents <= 0) return 'Enter an amount.';
+  if (S.debt + cents > MARKER_LIMIT) return 'That is over the ' + money(MARKER_LIMIT) + ' marker limit.';
+  const fee = Math.max(1, Math.round(cents * 0.04));
+  S.pocket += cents;
+  S.debt += cents;
+  S.session.advances += cents;
+  S.life.advances += cents;
+  S.session.fees += fee;
+  S.life.fees += fee;
+  log('advance', cents, 'Received ' + money(cents) + ' · fee ' + money(fee));
+  save();
+  sndBill();
+  return '';
+}
+function repay(cents) {
+  cents = Math.min(cents, S.pocket, S.debt);
+  if (cents <= 0) return 'Nothing to repay from pocket.';
+  S.pocket -= cents;
+  S.debt -= cents;
+  S.session.repaid += cents;
+  S.life.repaid += cents;
+  log('repay', cents, 'From pocket');
+  save();
+  return '';
+}
+function repayTicket(id) {
+  const i = S.tickets.findIndex((t) => t.id === id);
+  if (i < 0 || S.debt <= 0) return;
+  const t = S.tickets[i];
+  const use = Math.min(t.cents, S.debt);
+  S.debt -= use;
+  S.session.repaid += use;
+  S.life.repaid += use;
+  t.cents -= use;
+  if (t.cents <= 0) S.tickets.splice(i, 1);
+  log('repay', use, 'From ticket ' + t.id);
+  save();
+}
+
+function beginRound() {
+  if (S.round || S.handpay || S.celebrating || S.busy) return;
+  S.busy = true;
+  const bet = betCredits();
+  const betCents = bet * S.denom;
+  if (S.machine < betCents) {
+    S.busy = false;
+    setStatus('INSERT MONEY');
+    $('bill').classList.add('pulse');
+    setTimeout(() => $('bill').classList.remove('pulse'), 700);
+    render();
+    return;
+  }
+  S.machine -= betCents;
+  S.session.wagered += betCents;
+  S.life.wagered += betCents;
+  winShown = 0;
+  S.lastWin = 0;
+  const dealt = dealFleet();
+  S.round = {
+    betCredits: bet, betCents, missiles: 4, grid: dealt.grid, ships: dealt.ships,
+    hits: [], rolls: [], phase: 'deal', price: 0, buySpent: 0
+  };
+  history.pushState({ ds: 'round' }, '');
+  remember();
+  save();
+  setStatus('DEALING FLEET');
+  render();
+  $('cabinet').classList.remove('attract');
+  wait(280).then(() => {
+    if (!S.round) { S.busy = false; return; }
+    S.round.phase = 'firing';
+    S.busy = false;
+    save();
+    setStatus('FIRE  ·  4 MISSILES');
+    render();
+  });
+}
+async function animateDice(r, c) {
+  diceLock = true;
+  const L = $('dieL'), N = $('dieN');
+  L.classList.add('rolling'); N.classList.add('rolling');
+  const steps = FAST || REDUCE ? 1 : 7;
+  for (let i = 0; i < steps; i++) {
+    L.textContent = 'ABCDEF'[(Math.random() * 6) | 0];
+    N.textContent = String(1 + ((Math.random() * 6) | 0));
+    sndTick();
+    await wait(28 + i * 16);
+  }
+  L.textContent = 'ABCDEF'[r];
+  N.textContent = String(c + 1);
+  L.classList.remove('rolling'); N.classList.remove('rolling');
+  L.classList.add('land'); N.classList.add('land');
+  setTimeout(() => { L.classList.remove('land'); N.classList.remove('land'); }, 220);
+  diceLock = false;
+}
+function flyTo(cell) {
+  return new Promise((res) => {
+    if (!cell || FAST || REDUCE) { res(); return; }
+    const a = $('dieN').getBoundingClientRect();
+    const b = cell.getBoundingClientRect();
+    const m = document.createElement('div');
+    m.className = 'rocket';
+    const x = a.left + a.width / 2, y = a.top + a.height / 2;
+    m.style.left = x + 'px'; m.style.top = y + 'px';
+    $('fx').appendChild(m);
+    const dx = b.left + b.width / 2 - x, dy = b.top + b.height / 2 - y;
+    const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    m.animate([
+      { transform: 'translate(-50%,-50%) rotate(' + ang + 'deg)' },
+      { transform: 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) rotate(' + ang + 'deg)' }
+    ], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(() => { m.remove(); res(); }, 190);
+  });
+}
+function impact(cell, kind) {
+  if (!cell || FAST || REDUCE) return;
+  const b = cell.getBoundingClientRect();
+  const x = b.left + b.width / 2, y = b.top + b.height / 2;
+  const fx = $('fx');
+  const n = kind === 'sink' ? 16 : kind === 'hit' ? 9 : 7;
+  const colors = kind === 'miss' ? ['#d7f3ff', '#8fd0ea', '#fff'] : ['#fff2c4', '#ffd24a', '#ff5a2a', '#fff'];
+  if (fx.childElementCount > 48) return;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i');
+    p.className = 'spark';
+    p.style.left = x + 'px'; p.style.top = y + 'px';
+    p.style.background = colors[i % colors.length];
+    fx.appendChild(p);
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 16 + Math.random() * (kind === 'sink' ? 54 : 32);
+    p.animate([
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+      { transform: 'translate(calc(-50% + ' + Math.cos(ang) * dist + 'px), calc(-50% + ' + Math.sin(ang) * dist + 'px)) scale(.3)', opacity: 0 }
+    ], { duration: kind === 'sink' ? 520 : 380, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(() => p.remove(), 540);
+  }
+  if (kind === 'miss') {
+    const ring = document.createElement('i');
+    ring.className = 'ring';
+    ring.style.left = x + 'px'; ring.style.top = y + 'px';
+    fx.appendChild(ring);
+    ring.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(3.2)', opacity: 0 }], { duration: 420, fill: 'forwards' });
+    setTimeout(() => ring.remove(), 440);
+  }
+  cell.classList.add('pop');
+  setTimeout(() => cell.classList.remove('pop'), 300);
+}
+function shake(big) {
+  if (FAST || REDUCE) return;
+  const g = $('glass');
+  g.classList.remove('shake', 'shakebig');
+  void g.offsetWidth;
+  g.classList.add(big ? 'shakebig' : 'shake');
+}
+function coinShower(n) {
+  if (FAST || REDUCE) return;
+  const fx = $('fx');
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i');
+    c.className = 'coin';
+    c.style.left = (20 + Math.random() * (innerWidth - 40)) + 'px';
+    c.style.top = '-10px';
+    fx.appendChild(c);
+    c.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + (innerHeight * 0.75) + 'px)' }], { duration: 700 + Math.random() * 400, delay: i * 30, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(() => c.remove(), 1200);
+  }
+}
+function showBanner(title, sub) {
+  const b = $('banner');
+  b.hidden = false;
+  b.className = 'banner ' + (title === 'JACKPOT' ? 'jack' : title === 'MEGA WIN' ? 'mega' : 'big');
+  b.innerHTML = '<strong>' + title + '</strong>' + (sub ? '<em>' + sub + '</em>' : '');
+}
+function hideBanner() { $('banner').hidden = true; }
+async function countUp(cents, ms) {
+  if (FAST || REDUCE || !(ms > 0)) { winShown = cents; render(); return; }
+  const t0 = performance.now();
+  await new Promise((resolve) => {
+    let done = false;
+    const finish = () => { if (done) return; done = true; winShown = cents; render(); resolve(); };
+    const step = (now) => {
+      if (done) return;
+      if (S.skipWin) { finish(); return; }
+      const p = Math.min(1, (now - t0) / ms);
+      winShown = Math.round(cents * (1 - Math.pow(1 - p, 3)));
+      if (Math.random() < 0.45) sndCoin();
+      render();
+      if (p < 1) requestAnimationFrame(step);
+      else finish();
+    };
+    requestAnimationFrame(step);
+    setTimeout(finish, ms + 80);
+  });
+}
+async function celebrate(pay, sc) {
+  S.celebrating = true;
+  S.skipWin = false;
+  render();
+  if (sc.mult <= 0) {
+    winShown = 0;
+    setStatus('NO WIN');
+    render();
+    await wait(360);
+    S.celebrating = false;
+    setStatus(idleStatus());
+    render();
+    return;
+  }
+  let title = 'WINNER';
+  if (sc.jackpot || sc.mult >= 50) title = 'JACKPOT';
+  else if (sc.mult >= 15) title = 'MEGA WIN';
+  else if (sc.mult >= 5) title = 'BIG WIN';
+  showBanner(title, sc.mult + '×   ' + money(pay));
+  if (title === 'JACKPOT') { sndJack(); shake(true); buzz([30, 40, 30, 40, 90]); coinShower(22); }
+  else if (sc.mult >= 15) { sndBig(); shake(true); buzz([20, 30, 40]); coinShower(14); }
+  else if (sc.mult >= 5) { sndBig(); coinShower(8); }
+  $('mWin').parentElement.classList.add('bump');
+  await countUp(pay, Math.min(2000, 420 + sc.mult * 28));
+  winShown = pay;
+  S.lastWin = pay;
+  S.celebrating = false;
+  setStatus(title + '  ' + sc.mult + '×');
+  render();
+  await wait(280);
+  hideBanner();
+}
+async function resolveRound() {
+  if (!S.round || S.resolving) return;
+  S.resolving = true;
+  rapid = false;
+  const round = S.round;
+  const sc = score(round.ships);
+  const pay = sc.mult * round.betCents;
+  remember();
+  S.round = null;
+  S.session.rounds++;
+  S.life.rounds++;
+  if (pay > num(S.session.biggest)) S.session.biggest = pay;
+  if (pay > num(S.life.biggest)) S.life.biggest = pay;
+  const note = sc.mult + '× bet ' + money(round.betCents) + ' paid ' + money(pay);
+  if (pay >= HAND_PAY) {
+    S.handpay = { cents: pay, mult: sc.mult, lines: sc.lines, jackpot: sc.jackpot, betCents: round.betCents };
+    S.lastWin = pay;
+    winShown = pay;
+    log('handpay', pay, note);
+    save();
+    S.resolving = false;
+    S.busy = false;
+    render();
+    openHandpay();
+    return;
+  }
+  S.machine += pay;
+  S.session.won += pay;
+  S.life.won += pay;
+  log('round', pay, note);
+  save();
+  S.resolving = false;
+  S.busy = false;
+  await celebrate(pay, sc);
+  cleanupRoundNav();
+  render();
+}
+async function fireOnce() {
+  if (firingLock || !S.round || S.round.phase !== 'firing' || S.round.missiles <= 0) return;
+  firingLock = true;
+  S.busy = true;
+  try {
+  render();
+  const r = (Math.random() * 6) | 0, c = (Math.random() * 6) | 0;
+  await animateDice(r, c);
+  if (!S.round) return;
+  const cell = document.querySelector('.cell[data-r="' + r + '"][data-c="' + c + '"]');
+  tone(640, 0.12, 'sawtooth', S.mute ? 0 : 0.03, 180);
+  await flyTo(cell);
+  if (!S.round) return;
+  const key = r + ',' + c;
+  const id = S.round.grid[r][c];
+  const already = S.round.rolls.indexOf(key) !== -1;
+  S.round.rolls.push(key);
+  let kind = 'miss', sunkName = '';
+  if (id !== null && S.round.hits.indexOf(key) === -1) {
+    S.round.hits.push(key);
+    const ship = S.round.ships[id];
+    ship.hits++;
+    S.round.missiles++;
+    kind = 'hit';
+    if (ship.hits >= ship.size) { kind = 'sink'; sunkName = NAMES[id]; }
+  } else S.round.missiles--;
+  const sc = score(S.round.ships);
+  remember();
+  save();
+  render();
+  impact(cell, kind);
+  const spot = 'ABCDEF'[r] + (c + 1);
+  if (kind === 'sink') {
+    setStatus(sunkName.toUpperCase() + ' SUNK  ' + sc.mult + '×');
+    shake(true); sndSink(); buzz([18, 36, 24, 60]);
+  } else if (kind === 'hit') {
+    setStatus('HIT ' + spot + '  +1  ' + sc.mult + '×');
+    shake(false); sndHit(); buzz(14);
+  } else {
+    setStatus((already ? 'DUD ' : 'SPLASH ') + spot + '  ' + sc.mult + '×');
+    sndMiss();
+  }
+  const allSunk = S.round.ships.every((s) => s.hits >= s.size);
+  if (allSunk) { await resolveRound(); return; }
+  if (S.round && S.round.missiles <= 0) {
+    S.round.phase = 'buy';
+    S.round.price = missilePrice();
+    save();
+    setStatus('OUT OF MISSILES  ·  ' + sc.mult + '×  ' + money(sc.mult * S.round.betCents));
+  }
+  } catch (err) {
+    window.__fireErr = String(err && err.stack || err);
+    if (S.round && S.round.phase === 'firing' && S.round.missiles <= 0) S.round.phase = 'buy';
+  } finally {
+    firingLock = false;
+    S.busy = false;
+    if (!S.celebrating) render();
+  }
+}
+let rapidRunning = false;
+async function rapidLoop() {
+  if (rapidRunning) return;
+  rapidRunning = true;
+  try {
+    while (rapid && S.round && S.round.phase === 'firing' && S.round.missiles > 0) {
+      if (firingLock) { await wait(20); continue; }
+      await fireOnce();
+    }
+  } finally {
+    rapidRunning = false;
+    rapid = false;
+  }
+}
+function onPlayTap() {
+  if (S.celebrating) { S.skipWin = true; return; }
+  if (S.handpay || S.busy || S.resolving) return;
+  if (S.round && S.round.phase === 'firing') { fireOnce(); return; }
+  if (S.round && S.round.phase === 'buy') { buyMissile(); return; }
+  if (!S.round) beginRound();
+}
+function buyMissile() {
+  if (!S.round || S.round.phase !== 'buy' || S.resolving) return;
+  const cost = S.round.price * S.denom;
+  if (S.machine < cost) { setStatus('NOT ENOUGH CREDITS'); return; }
+  S.machine -= cost;
+  S.round.buySpent += cost;
+  S.session.wagered += cost;
+  S.life.wagered += cost;
+  S.round.missiles = 1;
+  S.round.phase = 'firing';
+  log('buy', cost, S.round.price + ' credits');
+  save();
+  setStatus('MISSILE LOADED');
+  sndClick();
+  render();
+}
+
+function attendant() {
+  return '<svg viewBox="0 0 64 78" aria-hidden="true"><circle cx="32" cy="16" r="10" fill="#f1c7a4"/><path d="M18 18c2-10 26-10 28 0" fill="#3a2418"/><rect x="20" y="28" width="24" height="28" rx="6" fill="#1d3d78"/><path d="M24 28h16l-2 10H26z" fill="#f4f7fb"/><rect x="29" y="30" width="6" height="6" fill="#e0b44a"/><rect x="16" y="32" width="8" height="18" rx="3" fill="#16325f"/><rect x="40" y="32" width="8" height="18" rx="3" fill="#16325f"/><rect x="22" y="54" width="8" height="16" fill="#222"/><rect x="34" y="54" width="8" height="16" fill="#222"/></svg>';
+}
+function openHandpay() {
+  if (sheets.some((s) => s.kind === 'handpay')) return;
+  stopBell();
+  const hp = S.handpay;
+  const lines = (hp.lines || []).map((l) => '<li>' + l + '</li>').join('');
+  openSheet('<div class="hp"><h2>HAND PAY</h2><p>CALL ATTENDANT</p><div class="hp-amt">' + money(hp.cents) + '</div><p>' + hp.mult + '× on a ' + money(hp.betCents) + ' bet</p>'
+    + (lines ? '<ul>' + lines + '</ul>' : '')
+    + '<div class="attendant">' + attendant() + '<p>That prize locks the machine. I can put it on the credit meter, print a ticket, or hand you the cash.</p></div>'
+    + '<div class="acts"><button type="button" class="btn gold" data-act="hp-credit">Credit the machine</button>'
+    + '<button type="button" class="btn" data-act="hp-ticket">Print a ticket</button>'
+    + '<button type="button" class="btn" data-act="hp-cash">Pay cash to pocket</button></div></div>', { lock: true, kind: 'handpay' });
+  startBell();
+}
+function payHand(kind) {
+  const hp = S.handpay;
+  if (!hp) return;
+  const cents = hp.cents;
+  if (kind === 'credit') {
+    S.machine += cents;
+    log('hp-credit', cents, 'Hand pay to credits');
+  } else if (kind === 'ticket') {
+    const ticket = newTicket(cents, 'handpay');
+    S.tickets.push(ticket);
+    S.session.ticketsOut += cents;
+    S.life.ticketsOut += cents;
+    log('hp-ticket', cents, ticket.id);
+    sndPrint();
+  } else {
+    S.pocket += cents;
+    log('hp-cash', cents, 'Hand pay cash');
+  }
+  S.session.won += cents;
+  S.life.won += cents;
+  S.session.handpays += cents;
+  S.life.handpays += cents;
+  S.handpay = null;
+  stopBell();
+  save();
+  winShown = cents;
+  render();
+  if (kind === 'ticket' && sheets.length) {
+    const last = S.tickets[S.tickets.length - 1];
+    sheets[sheets.length - 1].lock = false;
+    sheets[sheets.length - 1].kind = '';
+    sheets[sheets.length - 1].html = '<h2>HAND PAY TICKET</h2>' + voucher(last) + '<div class="acts"><button type="button" class="btn gold" data-act="close">Done</button></div>';
+    showSheet();
+    toast('Ticket printed');
+    return;
+  }
+  if (sheets.length) sheets[sheets.length - 1].lock = false;
+  closeTop();
+  toast(kind === 'credit' ? 'Paid to credits' : 'Cash to pocket');
+}
+
+function voucher(ticket) {
+  return '<div class="ticket"><div class="t-brand">DESTROYER STRIKE</div><div class="t-kind">' + (ticket.kind === 'handpay' ? 'HAND PAY' : 'CASHOUT') + ' VOUCHER</div>'
+    + '<div class="t-amt">' + money(ticket.cents) + '</div><div class="t-date">' + stamp(ticket.at) + '</div><div class="t-id">' + ticket.id + '</div>'
+    + '<div class="t-foot">Play-money ticket<br>Insert in this machine or redeem at the cashier</div></div>';
+}
+function openCash() {
+  openSheet('<h2>CASH OUT</h2><p class="hint">Available ' + money(S.machine) + '</p>' + fieldHtml('cash-amt', 'Custom amount')
+    + '<p class="err" id="sheet-err"></p><div class="acts"><button type="button" class="btn gold" data-act="cash-all">Ticket for ' + money(S.machine) + '</button>'
+    + '<button type="button" class="btn" data-act="cash-go">Print custom ticket</button><button type="button" class="btn ghost" data-act="close">Close</button></div>');
+}
+function showVoucher(ticket) {
+  replaceSheet('<h2>TICKET OUT</h2>' + voucher(ticket) + '<div class="acts"><button type="button" class="btn gold" data-act="close">Done</button></div>');
+  render();
+}
+function openBill() {
+  const tix = S.tickets.map((t) => '<div class="row"><span>' + t.id + '</span><b>' + money(t.cents) + '</b></div><button type="button" class="btn" data-act="tix-in" data-id="' + t.id + '">Insert this ticket</button>').join('');
+  const html = '<h2>BILL ACCEPTOR</h2><p class="hint">Pocket ' + money(S.pocket) + ' · machine ' + money(S.machine) + '</p>'
+    + billsHtml('bill-amt') + fieldHtml('bill-amt', 'Custom amount') + '<p class="err" id="sheet-err"></p>'
+    + '<button type="button" class="btn gold" data-act="bill-custom">Insert amount</button>'
+    + (S.tickets.length ? '<h3>HELD TICKETS</h3>' + tix : '<p class="hint">No tickets in your wallet.</p>')
+    + '<div class="acts"><button type="button" class="btn ghost" data-act="close">Close</button></div>';
+  if (sheets.length && sheets[sheets.length - 1].html.indexOf('BILL ACCEPTOR') !== -1) replaceSheet(html);
+  else openSheet(html);
+}
+function openService() {
+  openSheet('<h2>WALLET</h2><div class="row"><span>Pocket</span><b>' + money(S.pocket) + '</b></div>'
+    + '<div class="row"><span>Tickets</span><b>' + money(ticketSum()) + '</b></div>'
+    + '<div class="row"><span>Credits</span><b>' + money(S.machine) + '</b></div>'
+    + '<div class="row"><span>Marker owed</span><b>' + money(S.debt) + '</b></div>'
+    + '<div class="row"><span>Rounds</span><b>' + (S.active ? S.session.rounds : S.life.rounds) + '</b></div>'
+    + '<div class="row"><span>Biggest win</span><b>' + money(S.active ? S.session.biggest : S.life.biggest) + '</b></div>'
+    + '<div class="acts"><button type="button" class="btn" data-act="books">Bookkeeping</button>'
+    + '<button type="button" class="btn" data-act="kiosk">Cashier / tickets</button>'
+    + '<button type="button" class="btn" data-act="atm">ATM</button>'
+    + '<button type="button" class="btn" data-act="marker">Marker / cash advance</button>'
+    + '<button type="button" class="btn" data-act="end"' + (S.round ? ' disabled' : '') + '>End session</button>'
+    + '<button type="button" class="btn ghost" data-act="share">Share</button>'
+    + '<button type="button" class="btn ghost" data-act="close">Close</button></div>');
+}
+function booksHtml(which) {
+  const life = which === 'life';
+  const bag = life ? S.life : S.session;
+  const net = life ? lifeNet() : (S.active ? sessionNet() : (S.lastSummary ? S.lastSummary.net : 0));
+  const rows = [
+    ['Bills inserted', bag.bills], ['Tickets inserted', bag.ticketsIn], ['Tickets printed', bag.ticketsOut],
+    ['Wagered', bag.wagered], ['Won', bag.won], ['ATM added', bag.atm], ['Marker advances', bag.advances],
+    ['Marker repaid', bag.repaid], ['Fees', bag.fees], ['Hand pays', bag.handpays]
+  ];
+  return '<h2>ACCOUNTING</h2><div class="acts row2"><button type="button" class="btn' + (life ? '' : ' gold') + '" data-act="books">Session</button>'
+    + '<button type="button" class="btn' + (life ? ' gold' : '') + '" data-act="books-life">Lifetime</button></div>'
+    + (S.active ? '<p class="hint">Walked in with ' + money(S.startingPocket) + ' in pocket. On hand now ' + money(onHand()) + '.</p>' : '')
+    + '<div class="row"><span>Pocket</span><b>' + money(S.pocket) + '</b></div>'
+    + '<div class="row"><span>Tickets</span><b>' + money(ticketSum()) + '</b></div>'
+    + '<div class="row"><span>Machine</span><b>' + money(S.machine) + '</b></div>'
+    + '<div class="row"><span>On hand</span><b>' + money(onHand()) + '</b></div>'
+    + '<div class="row"><span>Marker owed</span><b>' + money(S.debt) + '</b></div>'
+    + rows.map((r) => '<div class="row"><span>' + r[0] + '</span><b>' + money(r[1]) + '</b></div>').join('')
+    + '<div class="row"><span>Rounds</span><b>' + bag.rounds + '</b></div>'
+    + '<div class="row"><span>Biggest win</span><b>' + money(bag.biggest) + '</b></div>'
+    + '<div class="row"><span>Net</span><b>' + money(net) + '</b></div>'
+    + '<p class="hint">Net = on hand − starting on hand − ATM added − marker change − fees. Play money only.</p>'
+    + '<h3>LOG</h3><div class="log">' + S.log.slice(0, 40).map((e) => '<div><span>' + stamp(e.t) + ' ' + e.type + (e.note ? ' · ' + e.note : '') + '</span><b>' + money(e.cents) + '</b></div>').join('') + '</div>'
+    + '<div class="acts"><button type="button" class="btn ghost" data-act="close">Close</button></div>';
+}
+function openBooks(which) {
+  const html = booksHtml(which || 'session');
+  if (sheets.length && /ACCOUNTING/.test(sheets[sheets.length - 1].html)) replaceSheet(html);
+  else openSheet(html);
+}
+function ticketButtons(t, extra) {
+  return '<div class="row"><span>' + (t.kind === 'handpay' ? 'HAND PAY ' : '') + t.id + '</span><b>' + money(t.cents) + '</b></div>'
+    + '<div class="acts row2"><button type="button" class="btn" data-act="redeem" data-id="' + t.id + '">To pocket</button>'
+    + '<button type="button" class="btn" data-act="tix-in" data-id="' + t.id + '">Insert</button>'
+    + (extra || '') + '</div>';
+}
+function openKiosk() {
+  const body = S.tickets.length
+    ? S.tickets.map((t) => ticketButtons(t, S.debt ? '<button type="button" class="btn" data-act="tix-pay" data-id="' + t.id + '">Pay marker</button>' : '')).join('')
+    : '<p class="hint">No tickets to redeem.</p>';
+  const html = '<h2>CASHIER</h2><p class="hint">Redeem a ticket to pocket cash, insert it into the machine, or put it toward the marker.</p>' + body
+    + '<div class="acts"><button type="button" class="btn ghost" data-act="close">Close</button></div>';
+  if (sheets.length && /CASHIER/.test(sheets[sheets.length - 1].html)) replaceSheet(html);
+  else openSheet(html);
+}
+function openATM() {
+  const html = '<h2>CASINO ATM</h2><p class="hint">Withdraw any amount to your pocket. Fee ' + money(ATM_FEE) + ' per withdrawal, shown here and in the ledger. The fee is not taken out of the cash dispensed.</p>'
+    + '<p class="hint">Pocket now ' + money(S.pocket) + '</p>' + billsHtml('atm-pick').replace(/disabled/g, '')
+    + fieldHtml('atm-amt', 'Custom amount') + '<p class="err" id="sheet-err"></p>'
+    + '<div class="acts"><button type="button" class="btn gold" data-act="atm-custom">Review withdrawal</button><button type="button" class="btn ghost" data-act="close">Close</button></div>';
+  if (sheets.length && sheets[sheets.length - 1].html.indexOf('CASINO ATM') !== -1) replaceSheet(html);
+  else openSheet(html);
+}
+function confirmATM(cents) {
+  if (cents == null || cents <= 0) { err('Enter an amount.'); return; }
+  replaceSheet('<h2>CASINO ATM</h2><div class="row"><span>Dispense to pocket</span><b>' + money(cents) + '</b></div>'
+    + '<div class="row"><span>ATM fee</span><b>' + money(ATM_FEE) + '</b></div>'
+    + '<p class="hint">You receive the full ' + money(cents) + '. The ' + money(ATM_FEE) + ' fee is recorded and counts against your net.</p>'
+    + '<div class="acts"><button type="button" class="btn gold" data-act="atm-yes" data-cents="' + cents + '">Dispense cash</button>'
+    + '<button type="button" class="btn ghost" data-act="atm">Back</button></div>');
+}
+function openMarker() {
+  const room = Math.max(0, MARKER_LIMIT - S.debt);
+  const tix = S.tickets.map((t) => '<button type="button" class="btn" data-act="tix-pay" data-id="' + t.id + '">Apply ' + t.id + ' (' + money(t.cents) + ')</button>').join('');
+  const html = '<h2>MARKER</h2><p class="hint">Casino cash advance. Limit ' + money(MARKER_LIMIT) + '. Available ' + money(room) + '. Fee 4%, recorded in the ledger. You receive the full advance in pocket and owe the principal.</p>'
+    + '<div class="row"><span>Owed now</span><b>' + money(S.debt) + '</b></div>'
+    + '<div class="row"><span>Pocket</span><b>' + money(S.pocket) + '</b></div>'
+    + billsHtml('adv-pick') + fieldHtml('adv-amt', 'Custom advance') + '<p class="err" id="sheet-err"></p>'
+    + '<button type="button" class="btn gold" data-act="adv-custom">Review advance</button>'
+    + (S.debt > 0 ? '<h3>REPAY</h3>' + fieldHtml('repay-amt', 'Amount from pocket') + '<div class="acts row2"><button type="button" class="btn" data-act="repay">Repay</button><button type="button" class="btn" data-act="repay-all">Repay all you can</button></div>' + tix : '')
+    + '<div class="acts"><button type="button" class="btn ghost" data-act="close">Close</button></div>';
+  if (sheets.length && sheets[sheets.length - 1].html.indexOf('MARKER') !== -1) replaceSheet(html);
+  else openSheet(html);
+}
+function confirmAdv(cents) {
+  if (cents == null || cents <= 0) { err('Enter an amount.'); return; }
+  const room = MARKER_LIMIT - S.debt;
+  if (cents > room) { err('Available marker is ' + money(room) + '.'); return; }
+  const fee = Math.max(1, Math.round(cents * 0.04));
+  replaceSheet('<h2>SIGN MARKER</h2><div class="row"><span>Advance to pocket</span><b>' + money(cents) + '</b></div>'
+    + '<div class="row"><span>Fee 4%</span><b>' + money(fee) + '</b></div>'
+    + '<div class="row"><span>Principal you will owe</span><b>' + money(S.debt + cents) + '</b></div>'
+    + '<p class="hint">The fee is recorded immediately. Repay the principal from pocket cash or a ticket whenever you want.</p>'
+    + '<div class="acts"><button type="button" class="btn gold" data-act="adv-yes" data-cents="' + cents + '">Sign marker</button>'
+    + '<button type="button" class="btn ghost" data-act="marker">Back</button></div>');
+}
+function openEnd() {
+  if (S.round || S.handpay) { toast('Finish the round first'); return; }
+  const net = S.active ? sessionNet() : 0;
+  openSheet('<h2>END SESSION</h2><p>Walked in with ' + money(S.startingPocket) + ' in pocket, walking out with ' + money(onHand()) + ' on hand.</p>'
+    + '<div class="row"><span>Pocket</span><b>' + money(S.pocket) + '</b></div>'
+    + '<div class="row"><span>Tickets</span><b>' + money(ticketSum()) + '</b></div>'
+    + '<div class="row"><span>Left on machine</span><b>' + money(S.machine) + '</b></div>'
+    + '<div class="row"><span>Marker still owed</span><b>' + money(S.debt) + '</b></div>'
+    + '<div class="row"><span>Fees this session</span><b>' + money(S.session.fees) + '</b></div>'
+    + '<div class="row"><span>Rounds</span><b>' + S.session.rounds + '</b></div>'
+    + '<div class="row"><span>Biggest win</span><b>' + money(S.session.biggest) + '</b></div>'
+    + '<div class="row"><span>Session net</span><b>' + money(net) + '</b></div>'
+    + '<p class="hint">Net = on hand − what you sat down with − ATM cash added − new marker debt − fees. Tickets and any unpaid marker carry to the next session. Credits stay on the machine.</p>'
+    + '<div class="acts"><button type="button" class="btn gold" data-act="end-yes">End session</button><button type="button" class="btn ghost" data-act="close">Keep playing</button></div>');
+}
+function finishEnd() {
+  const summary = {
+    at: Date.now(), startedAt: S.startedAt, walkedIn: S.startingPocket, walkedOut: onHand(),
+    pocket: S.pocket, tickets: ticketSum(), machine: S.machine, debt: S.debt,
+    fees: S.session.fees, atm: S.session.atm, net: sessionNet(), rounds: S.session.rounds, biggest: S.session.biggest
+  };
+  S.life.netClosed = num(S.life.netClosed) + summary.net;
+  S.lastSummary = summary;
+  S.active = false;
+  S.round = null;
+  log('session-end', summary.net, 'Walked out ' + money(summary.walkedOut));
+  save();
+  sheets = [];
+  showSheet();
+  stopBell();
+  gate = 'pocket';
+  pendingPocket = null;
+  paintGate();
+  history.pushState({ ds: 'pocket' }, '');
+}
+function openHelp() {
+  const ladders = DENOMS.map((d) => '<li><b>' + d.label + '</b> bets ' + d.bets.map((b) => b.toLocaleString('en-US') + ' cr (' + money(b * d.c) + ')').join(', ') + '</li>').join('');
+  openSheet('<h2>PAYTABLE</h2><p>One bet deals four ships onto a 6×6 sea: Patrol (2), Destroyer (3), Cruiser (3), Battleship (4). You can see the fleet. FIRE rolls a row A–F and a column 1–6.</p>'
+    + '<ul><li>A new hit marks the cell and loads one extra missile.</li><li>A splash, or any cell you already rolled, spends one missile.</li><li>You start with 4 missiles. Hold FIRE to rapid-fire.</li><li>At zero missiles, BUY another with credits or TAKE WIN.</li><li>Clearing the fleet pays at once.</li></ul>'
+    + '<h3>PAYS</h3><p>Best row on each ship, then the fleet bonus. Prize = multiplier × bet. Extra missiles are a separate cost and are not returned. The buy price sits a little above the expected extra prize.</p><ul>'
+    + '<li>Patrol sunk: ' + PAY.p2 + '×</li><li>Destroyer or Cruiser: 2 hits ' + PAY.d2 + '×, sunk ' + PAY.d3 + '×</li>'
+    + '<li>Battleship: 2 hits ' + PAY.b2 + '×, 3 hits ' + PAY.b3 + '×, sunk ' + PAY.b4 + '×</li>'
+    + '<li>Two ships sunk: +' + PAY.f2 + '×. Three: +' + PAY.f3 + '×.</li>'
+    + '<li>All four sunk: +' + PAY.f4 + '× fleet jackpot. With the ship pays that is 268×.</li></ul>'
+    + '<h3>CREDITS</h3><ul><li>Denomination sets the dollar value of one credit. BET ONE steps up that denom\'s ladder. MAX BET jumps to the largest stake you can cover.</li>' + ladders
+    + '<li>BILL IN moves pocket cash onto the machine. CASH OUT prints a ticket for all of the balance or any part of it.</li>'
+    + '<li>Tickets insert back into the machine or redeem to pocket at the cashier.</li>'
+    + '<li>A single prize of ' + money(HAND_PAY) + ' or more is a hand pay. The attendant credits it, prints a ticket, or pays your pocket.</li>'
+    + '<li>The ATM adds pocket cash for a ' + money(ATM_FEE) + ' fee. The marker limit is ' + money(MARKER_LIMIT) + ' at 4%. Unpaid marker and fees count in the session net.</li>'
+    + '<li>This is play money stored on this phone. Nothing here is a real wager.</li></ul>'
+    + '<div class="acts"><button type="button" class="btn ghost" data-act="close">Close</button></div>');
+}
+async function share() {
+  const url = new URL('./', location.href).href;
+  const data = { title: 'Destroyer Strike', text: 'Destroyer Strike, a casino-cabinet game.', url };
+  if (navigator.share) {
+    try { await navigator.share(data); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  catch (e) {
+    openSheet('<h2>SHARE</h2><p class="hint">Copy this link.</p><input class="field" id="share-url" readonly value="' + url + '"><div class="acts"><button type="button" class="btn ghost" data-act="close">Close</button></div>');
+    const input = $('share-url');
+    if (input) { input.focus(); input.select(); }
+  }
+}
+
+function runAct(act, el) {
+  const cents = el && el.dataset.cents ? +el.dataset.cents : 0;
+  const id = el && el.dataset.id;
+  if (act === 'close') { closeTop(); return; }
+  if (act === 'bet') { if (S.round || S.handpay || S.celebrating) return; S.betIdx = ((S.betIdx || 0) + 1) % denom().bets.length; sndClick(); save(); render(); return; }
+  if (act === 'max') {
+    if (S.round || S.handpay || S.celebrating) return;
+    const d = denom();
+    let i = d.bets.length - 1;
+    const afford = credits();
+    while (i > 0 && d.bets[i] > afford) i--;
+    S.betIdx = i; sndClick(); save(); render(); return;
+  }
+  if (act === 'denom') {
+    if (S.round || S.handpay || S.celebrating) return;
+    const i = DENOMS.findIndex((d) => d.c === S.denom);
+    S.denom = DENOMS[(i + 1) % DENOMS.length].c;
+    S.betIdx = 0; sndClick(); save(); render(); return;
+  }
+  if (act === 'help') { sndClick(); openHelp(); return; }
+  if (act === 'wallet') { sndClick(); openService(); return; }
+  if (act === 'cash') {
+    if (S.round && S.round.phase === 'buy') { resolveRound(); return; }
+    if (S.round || S.machine <= 0) return;
+    sndClick(); openCash(); return;
+  }
+  if (act === 'bill') { sndClick(); openBill(); return; }
+  if (act === 'books') { openBooks('session'); return; }
+  if (act === 'books-life') { openBooks('life'); return; }
+  if (act === 'kiosk') { openKiosk(); return; }
+  if (act === 'atm') { openATM(); return; }
+  if (act === 'marker') { openMarker(); return; }
+  if (act === 'end') { openEnd(); return; }
+  if (act === 'end-yes') { finishEnd(); return; }
+  if (act === 'share') { share(); return; }
+  if (act === 'sit-bill') { sitDown(cents); return; }
+  if (act === 'sit-custom') { const v = parseMoney($('sit-amt') && $('sit-amt').value); if (v === null) { err('Enter an amount.'); return; } sitDown(v); return; }
+  if (act === 'sit-skip') { sitDown(0); return; }
+  if (act === 'bill-amt') { const msg = insertMoney(cents, 'Bill'); if (msg) err(msg); else { toast('Bill accepted'); closeTop(); render(); } return; }
+  if (act === 'bill-custom') { const v = parseMoney($('bill-amt') && $('bill-amt').value); if (v === null) { err('Enter an amount.'); return; } const msg = insertMoney(v, 'Bill'); if (msg) err(msg); else { toast('Bill accepted'); closeTop(); render(); } return; }
+  if (act === 'cash-all') { const t = cashOut(S.machine); if (t) showVoucher(t); return; }
+  if (act === 'cash-go') {
+    const v = parseMoney($('cash-amt') && $('cash-amt').value);
+    if (v === null) { err('Enter an amount.'); return; }
+    if (v > S.machine) { err('That is more than the machine holds.'); return; }
+    const t = cashOut(v); if (t) showVoucher(t); return;
+  }
+  if (act === 'tix-in') { insertTicket(id); toast('Ticket inserted'); render(); if (sheets.length) { if (/CASHIER/.test(sheets[sheets.length - 1].html)) openKiosk(); else openBill(); } return; }
+  if (act === 'redeem') { redeemTicket(id); toast('Redeemed to pocket'); render(); openKiosk(); return; }
+  if (act === 'tix-pay') { repayTicket(id); toast('Applied to marker'); render(); openMarker(); return; }
+  if (act === 'atm-pick') { confirmATM(cents); return; }
+  if (act === 'atm-custom') { confirmATM(parseMoney($('atm-amt') && $('atm-amt').value)); return; }
+  if (act === 'atm-yes') { const msg = atm(cents); if (msg) toast(msg); else { toast('Dispensed ' + money(cents)); render(); openATM(); } return; }
+  if (act === 'adv-pick') { confirmAdv(cents); return; }
+  if (act === 'adv-custom') { confirmAdv(parseMoney($('adv-amt') && $('adv-amt').value)); return; }
+  if (act === 'adv-yes') { const msg = advance(cents); if (msg) toast(msg); else { toast('Advance ' + money(cents)); render(); openMarker(); } return; }
+  if (act === 'repay') { const v = parseMoney($('repay-amt') && $('repay-amt').value); const msg = repay(v == null ? 0 : v); if (msg) err(msg); else { toast('Marker reduced'); render(); openMarker(); } return; }
+  if (act === 'repay-all') { const msg = repay(Math.min(S.pocket, S.debt)); if (msg) err(msg); else { toast('Marker reduced'); render(); openMarker(); } return; }
+  if (act === 'hp-credit') { payHand('credit'); return; }
+  if (act === 'hp-ticket') { payHand('ticket'); return; }
+  if (act === 'hp-cash') { payHand('cash'); return; }
+}
+
+function bind() {
+  document.addEventListener('pointerdown', () => { if (!S.mute) { try { audio(); } catch (e) {} } if (S.handpay) startBell(); resetAttract(); }, { passive: true });
+  document.addEventListener('pointerup', (e) => {
+    lastPointer = performance.now();
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    runAct(b.dataset.act, b);
+  });
+  document.addEventListener('click', (e) => {
+    if (performance.now() - lastPointer < 450) return;
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    runAct(b.dataset.act, b);
+  });
+  const play = $('play');
+  play.addEventListener('pointerdown', (e) => {
+    if (e.button != null && e.button !== 0) return;
+    try { play.setPointerCapture(e.pointerId); } catch (err) {}
+    clearTimeout(holdTimer);
+    if (S.round && S.round.phase === 'firing' && !S.busy) holdTimer = setTimeout(() => { rapid = true; rapidLoop(); }, 380);
+  });
+  play.addEventListener('pointerup', () => {
+    lastPlayPointer = performance.now();
+    const was = rapid;
+    clearTimeout(holdTimer);
+    rapid = false;
+    if (!was) onPlayTap();
+  });
+  play.addEventListener('pointercancel', () => { clearTimeout(holdTimer); rapid = false; });
+  play.addEventListener('click', () => { if (performance.now() - lastPlayPointer > 450) onPlayTap(); });
+  $('vol').addEventListener('pointerup', (e) => {
+    e.stopPropagation();
+    S.mute = !S.mute;
+    if (S.mute) { stopBell(); if (navigator.vibrate) try { navigator.vibrate(0); } catch (err) {} }
+    save(); render();
+  });
+  $('overlay').addEventListener('pointerup', (e) => {
+    if (e.target.id !== 'overlay') return;
+    if (!sheets.length || sheets[sheets.length - 1].lock || S.handpay) return;
+    closeTop();
+  });
+  document.addEventListener('touchmove', (e) => {
+    const sc = e.target.closest('.sheet, .log, input');
+    if (sc && sc.scrollHeight > sc.clientHeight + 4) return;
+    e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('selectstart', (e) => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('popstate', () => {
+    if (navIntent === 'cleanup') { navIntent = null; return; }
+    if (navIntent === 'cabinet') { navIntent = null; showCabinet(); return; }
+    if (S.handpay || (sheets.length && sheets[sheets.length - 1].lock)) {
+      history.pushState({ ds: 'lock' }, '');
+      return;
+    }
+    if (sheets.length) {
+      sheets.pop();
+      showSheet();
+      render();
+      cleanupRoundNav();
+      resetAttract();
+      return;
+    }
+    if (S.round || S.celebrating) {
+      history.pushState({ ds: 'round' }, '');
+      toast('Finish this round');
+      return;
+    }
+    if (gate === 'insert') { gate = 'pocket'; paintGate(); return; }
+  });
+}
+
+window.__ds = () => ({
+  busy: !!S.busy, phase: S.round && S.round.phase, missiles: S.round && S.round.missiles,
+  cele: !!S.celebrating, label: $('playL').textContent, status: $('status').textContent, err: window.__fireErr || ''
+});
+function boot() {
+  load();
+  buildBoard();
+  bind();
+  const go = () => {
+    $('splash').hidden = true;
+    if (S.active) showCabinet();
+    else { gate = 'pocket'; pendingPocket = null; paintGate(); history.replaceState({ ds: 'pocket' }, ''); }
+  };
+  if (FAST) go(); else setTimeout(go, 700);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+boot();
+</script>
+</body>
+</html>
