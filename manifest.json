@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Destroyer Strike",
-  "short_name": "Destroyer",
-  "description": "A solo casino-cabinet battleship game.",
+  "name": "Vegas Experience",
+  "short_name": "Vegas",
+  "description": "A play-money casino floor on this phone. Destroyer Strike is open. Other tables are coming soon.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

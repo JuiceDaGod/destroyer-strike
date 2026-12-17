@@ -1,10 +1,15 @@
-const CACHE = 'destroyer-strike-v2';
+const CACHE = 'vegas-experience-v3';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './js/ve.js',
+  './js/upcoming.js',
+  './js/app.js',
+  './games/destroyer-math.js',
+  './games/destroyer-strike.js'
 ];
 
 self.addEventListener('install', (event) => {
