@@ -52,13 +52,13 @@
     if (cents >= 500) return 'c500';
     return 'c100';
   }
-  function betChip(cents) {
+  function betChip(cents, key) {
     if (!cents) return '';
-    return '<i class="bet-chip ' + chipClass(cents) + '" data-chip="' + cents + '">' + moneyLabel(cents) + '</i>';
+    return '<i class="bet-chip placed ' + chipClass(cents) + '" data-chip="' + cents + '"' + (key ? ' data-bet-key="' + key + '"' : '') + '>' + moneyLabel(cents) + '</i>';
   }
   function spotBtn(act, id, label, amt, extraClass) {
-    return '<button type="button" class="bet-spot' + (amt ? ' on' : '') + (extraClass ? ' ' + extraClass : '') + '" data-act="' + act + '" data-id="' + id + '">'
-      + '<span class="spot-lab">' + label + '</span>' + betChip(amt) + '</button>';
+    return '<button type="button" class="bet-spot' + (amt ? ' on' : '') + (extraClass ? ' ' + extraClass : '') + '" data-act="' + act + '" data-id="' + id + '" data-dnd-spot="' + id + '" data-dnd-label="' + String(label).replace(/"/g, '') + '">'
+      + '<span class="spot-lab">' + label + '</span>' + betChip(amt, id) + '</button>';
   }
 
   function cardHtml(c, extra) {
@@ -288,6 +288,7 @@
     dieHtml: dieHtml,
     paintDie: paintDie,
     rackHtml: rackHtml,
+    bindChips: function (table) { if (window.VEChipDnd) window.VEChipDnd.register(table); },
     paintMeters: paintMeters,
     sndCard: sndCard,
     sndChip: sndChip,

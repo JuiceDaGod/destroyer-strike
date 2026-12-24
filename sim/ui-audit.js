@@ -16,22 +16,22 @@ const VIEWPORTS = [
 const GAMES = [
   { id: 'lobby', name: 'Lobby' },
   { id: 'destroyer-strike', name: 'Destroyer Strike', primary: '#play', bet: 'destroyer', chipSel: '.bet-chip', after: destroyerAfter },
-  { id: 'blackjack', name: 'Blackjack', primary: '[data-act="bj-deal"]', chip: '[data-act="chip"][data-cents="500"]', after: blackjackAfter },
-  { id: 'free-bet-blackjack', name: 'Free Bet Blackjack', primary: '[data-act="bj-deal"]', chip: '[data-act="chip"][data-cents="500"]', after: blackjackAfter },
+  { id: 'blackjack', name: 'Blackjack', primary: '[data-act="bj-deal"]', chip: '[data-act="chip"][data-cents="500"]', spot: '[data-dnd-spot="main"]', extra: '[data-dnd-spot="perfect"]', after: blackjackAfter },
+  { id: 'free-bet-blackjack', name: 'Free Bet Blackjack', primary: '[data-act="bj-deal"]', chip: '[data-act="chip"][data-cents="500"]', spot: '[data-dnd-spot="main"]', extra: '[data-dnd-spot="pot"]', after: blackjackAfter },
   { id: 'blackjack-trainer', name: 'Blackjack Trainer', primary: '[data-act="tr-hit"]', practice: true, chip: false, after: trainerAfter },
-  { id: 'baccarat', name: 'Baccarat', primary: '[data-act="bac-deal"]', spot: '[data-act="bac-spot"][data-id="player"]' },
-  { id: 'no-commission-baccarat', name: 'Super 6 Baccarat', primary: '[data-act="bac-deal"]', spot: '[data-act="bac-spot"][data-id="player"]' },
+  { id: 'baccarat', name: 'Baccarat', primary: '[data-act="bac-deal"]', spot: '[data-act="bac-spot"][data-id="player"]', extra: '[data-dnd-spot="playerDragon"]' },
+  { id: 'no-commission-baccarat', name: 'Super 6 Baccarat', primary: '[data-act="bac-deal"]', spot: '[data-act="bac-spot"][data-id="player"]', extra: '[data-dnd-spot="super6"]' },
   { id: 'roulette', name: 'Classic Roulette', primary: '[data-act="r-spin"]', spot: '[data-act="r-straight"][data-n="17"]', extra: '[data-act="r-out"][data-id="red"]' },
   { id: 'cosmic-crash', name: 'Cosmic Crash', primary: '[data-act="cc-launch"]', spot: '[data-act="cc-straight"][data-n="17"]', extra: '[data-act="cc-out"][data-id="red"]', after: cosmicAfter },
   { id: 'double-spin-roulette', name: 'Double Spin Roulette', primary: '[data-act="ds-drop"]', spot: '[data-act="ds-straight"][data-n="17"]', extra: '[data-act="ds-bonus"]', after: doubleAfter },
-  { id: 'bubble-craps', name: 'Bubble Craps', primary: '[data-act="c-roll"]', spot: '[data-act="c-bet"][data-id="pass"]' },
+  { id: 'bubble-craps', name: 'Bubble Craps', primary: '[data-act="c-roll"]', spot: '[data-act="c-bet"][data-id="pass"]', extra: '[data-dnd-spot="come"]' },
   { id: 'crapless-craps', name: 'Crapless Craps', primary: '[data-act="cl-roll"]', spot: '[data-act="cl-bet"][data-id="pass"]' },
   { id: 'video-poker', name: 'Video Poker', primary: '[data-act="vp-deal"]', chipSel: '.bet-chip', after: videoAfter },
   { id: 'keno', name: 'Keno', primary: '[data-act="k-play"]', spot: '[data-act="k-quick"]', chipSel: '.bet-chip, .keno-board button.pick' },
   { id: 'bingo', name: 'Bingo', primary: '[data-act="b-play"]', chipSel: '.bet-chip' },
   { id: 'big-six', name: 'Big Six Wheel', primary: '[data-act="six-spin"]', spot: '[data-act="six-spot"][data-id="1"]' },
   { id: 'casino-war', name: 'Casino War', primary: '[data-act="w-deal"]', spot: '[data-act="w-ante"]', after: warAfter },
-  { id: 'three-card-poker', name: 'Three Card Poker', primary: '[data-act="t-deal"]', spot: '[data-act="t-ante"]', after: threeAfter }
+  { id: 'three-card-poker', name: 'Three Card Poker', primary: '[data-act="t-deal"]', spot: '[data-dnd-spot="ante"]', extra: '[data-dnd-spot="sixCard"]', after: threeAfter }
 ];
 
 let failed = 0;
@@ -159,6 +159,7 @@ async function goLobby(page) {
   const lobbyBtn = await page.$('[data-act="lobby"]');
   if (lobbyBtn) {
     await tap(page, '[data-act="lobby"]');
+    await page.waitForSelector('[data-act="leave-credits"], [data-act="leave-ticket"], #lobby:not([hidden])', { timeout: 8000 }).catch(function () {});
     const leave = await page.$('[data-act="leave-credits"], [data-act="leave-ticket"]');
     if (leave) await tap(page, '[data-act="leave-credits"]');
   }
@@ -254,7 +255,7 @@ async function cosmicAfter(page) {
     if (!(await page.$('[data-act="cc-lock"]'))) continue;
     await waitText(page, '#ccMultBig', function (t) {
       const n = parseFloat(String(t).replace('×', ''));
-      return n > 1.00;
+      return n >= 40;
     }, 8000);
     if (!(await page.$('[data-act="cc-lock"]'))) continue;
     const lockText = await page.$eval('[data-act="cc-lock"]', function (el) { return el.textContent; });
@@ -398,6 +399,145 @@ async function auditScreen(page, origin, vp, game) {
   page.off('console', onConsole);
 }
 
+async function dragChip(page, fromSel, toX, toY) {
+  await page.waitForSelector(fromSel, { timeout: 8000 });
+  const from = await page.$eval(fromSel, function (el) {
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const r2 = el.getBoundingClientRect();
+    return { x: r2.left + r2.width / 2, y: r2.top + r2.height / 2 };
+  });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 12, from.y - 12, { steps: 4 });
+  await page.mouse.move(toX, toY, { steps: 10 });
+  await page.mouse.up();
+}
+
+async function auditBetting(page, origin, vp) {
+  await page.setViewport({ width: vp.width, height: vp.height, deviceScaleFactor: 1, isMobile: vp.width < 800, hasTouch: true });
+  await boot(page, origin);
+
+  const wheelGames = [
+    { id: 'roulette', prefix: 'r' },
+    { id: 'cosmic-crash', prefix: 'cc' },
+    { id: 'double-spin-roulette', prefix: 'ds' }
+  ];
+  for (const game of wheelGames) {
+    await openGame(page, game.id);
+    const felt = await page.$('.rfelt');
+    ok(vp.name + ' ' + game.id + ' has shared felt', !!felt);
+    const bets = [
+      { type: 'straight', n: 17 },
+      { type: 'split', nums: [17, 18] },
+      { type: 'corner', nums: [17, 18, 20, 21] },
+      { type: 'street', nums: [19, 20, 21] },
+      { type: 'six', nums: [1, 2, 3, 4, 5, 6] }
+    ];
+    for (const spec of bets) {
+      const pt = await page.evaluate(function (bet) {
+        const feltEl = document.querySelector('.rfelt');
+        const body = document.querySelector('.floor-body');
+        const guess = window.VERouletteUI.pointForBet(feltEl, bet);
+        if (guess && body) {
+          const br = body.getBoundingClientRect();
+          body.scrollTop += (guess.y - (br.top + br.height / 2));
+        }
+        return window.VERouletteUI.pointForBet(feltEl, bet);
+      }, spec);
+      ok(vp.name + ' ' + game.id + ' has a point for ' + spec.type, !!(pt && pt.x), JSON.stringify(pt));
+      if (pt) await page.mouse.click(pt.x, pt.y);
+    }
+    const chips = await page.$$('.rfelt .bet-chip');
+    ok(vp.name + ' ' + game.id + ' tap places visible inside chips', chips.length >= 4, 'chips=' + chips.length);
+    await page.$eval('.rfelt', function (el) { el.scrollIntoView({ block: 'center' }); });
+    const rack = await page.$('[data-act="chip"][data-cents="2500"]');
+    if (rack) {
+      const splitPt = await page.evaluate(function () {
+        return window.VERouletteUI.pointForBet(document.querySelector('.rfelt'), { type: 'split', nums: [14, 17] });
+      });
+        const drop = await page.evaluate(function () {
+          const feltEl = document.querySelector('.rfelt');
+          const body = document.querySelector('.floor-body');
+          const guess = window.VERouletteUI.pointForBet(feltEl, { type: 'split', nums: [14, 17] });
+          if (guess && body) {
+            const br = body.getBoundingClientRect();
+            body.scrollTop += (guess.y - (br.top + br.height / 2));
+          }
+          return window.VERouletteUI.pointForBet(feltEl, { type: 'split', nums: [14, 17] });
+        });
+        await dragChip(page, '[data-act="chip"][data-cents="2500"]', drop.x, drop.y);
+      const dragged = await page.$('.rfelt .bet-chip[data-bet-key="split:14-17"]');
+      ok(vp.name + ' ' + game.id + ' drag places a split chip', !!dragged);
+      if (dragged) {
+        const off = await page.evaluate(function () {
+          const body = document.querySelector('.floor-body');
+          const r = body.getBoundingClientRect();
+          return { x: r.left + 12, y: r.top + 12 };
+        });
+        await dragChip(page, '.rfelt .bet-chip[data-bet-key="split:14-17"]', off.x, off.y);
+        const gone = await page.$('.rfelt .bet-chip[data-bet-key="split:14-17"]');
+        ok(vp.name + ' ' + game.id + ' drag-off removes the split', !gone);
+      }
+    }
+    const body = await page.$eval('.floor-body', function (el) {
+      const st = getComputedStyle(el);
+      return { overflowY: st.overflowY, touch: st.touchAction, canScroll: el.scrollHeight > el.clientHeight + 2 };
+    });
+    ok(vp.name + ' ' + game.id + ' felt keeps vertical pan', body.touch.indexOf('pan-y') !== -1 || body.overflowY === 'auto', JSON.stringify(body));
+    await goLobby(page);
+  }
+
+  for (const game of [
+    { id: 'bubble-craps', come: '[data-dnd-spot="come"]', props: '[data-act="c-tab"][data-id="props"]', yo: '[data-dnd-spot="yo"]' },
+    { id: 'crapless-craps', come: '[data-dnd-spot="come"]', props: '[data-act="cl-tab"][data-id="props"]', yo: '[data-dnd-spot="yo"]' }
+  ]) {
+    await openGame(page, game.id);
+    ok(vp.name + ' ' + game.id + ' has pass line', !!(await page.$('[data-dnd-spot="pass"]')));
+    ok(vp.name + ' ' + game.id + ' has place 6', !!(await page.$('[data-dnd-spot="p6"]')));
+    ok(vp.name + ' ' + game.id + ' has buy 6', !!(await page.$('[data-dnd-spot="b6"]')));
+    await tap(page, game.props);
+    ok(vp.name + ' ' + game.id + ' props tab shows yo', !!(await page.$(game.yo)));
+    ok(vp.name + ' ' + game.id + ' props tab shows ATS', !!(await page.$('[data-dnd-spot="atsAll"]')));
+    const pass = await page.$('[data-dnd-spot="yo"]');
+    const rack = await page.$('[data-act="chip"][data-cents="500"]');
+    if (pass && rack) {
+      const box = await pass.boundingBox();
+      await dragChip(page, '[data-act="chip"][data-cents="500"]', box.x + box.width / 2, box.y + box.height / 2);
+      const chip = await page.$('[data-dnd-spot="yo"] .bet-chip');
+      ok(vp.name + ' ' + game.id + ' drag places a yo chip', !!chip);
+      if (chip) {
+        const off = await page.evaluate(function () {
+          const body = document.querySelector('.floor-body');
+          const r = body.getBoundingClientRect();
+          return { x: r.left + 12, y: r.top + 12 };
+        });
+        await dragChip(page, '[data-dnd-spot="yo"] .bet-chip', off.x, off.y);
+        const gone = await page.$('[data-dnd-spot="yo"] .bet-chip');
+        ok(vp.name + ' ' + game.id + ' drag-off clears yo', !gone);
+      }
+    }
+    await goLobby(page);
+  }
+
+  await openGame(page, 'blackjack');
+  ok(vp.name + ' blackjack has perfect pairs', !!(await page.$('[data-dnd-spot="perfect"]')));
+  ok(vp.name + ' blackjack has 21+3', !!(await page.$('[data-dnd-spot="plus3"]')));
+  await goLobby(page);
+  await openGame(page, 'baccarat');
+  ok(vp.name + ' baccarat has dragon bonus', !!(await page.$('[data-dnd-spot="playerDragon"]')));
+  await goLobby(page);
+  await openGame(page, 'big-six');
+  ok(vp.name + ' big six has vegas star', !!(await page.$('[data-dnd-spot="logo"]')));
+  const star = await page.$('[data-dnd-spot="logo"]');
+  if (star) {
+    const box = await star.boundingBox();
+    await dragChip(page, '[data-act="chip"][data-cents="500"]', box.x + box.width / 2, box.y + box.height / 2);
+    ok(vp.name + ' big six drag places vegas star', !!(await page.$('[data-dnd-spot="logo"] .bet-chip')));
+  }
+  await goLobby(page);
+}
+
 async function main() {
   const puppeteer = await ensurePuppeteer();
   const chrome = chromePath();
@@ -423,6 +563,12 @@ async function main() {
           failed++;
           console.error('FAIL', vp.name, game.name, err && err.stack ? err.stack : err);
         }
+      }
+      try {
+        await auditBetting(page, origin, vp);
+      } catch (err) {
+        failed++;
+        console.error('FAIL', vp.name, 'betting', err && err.stack ? err.stack : err);
       }
     }
   } finally {

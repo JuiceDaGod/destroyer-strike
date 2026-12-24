@@ -25,19 +25,23 @@
       function color(n) { return M.rouletteColor(n); }
       function stopClimb() { if (climbTimer) { cancelAnimationFrame(climbTimer); climbTimer = 0; } }
 
+      function fmtMult(m) {
+        m = Math.floor(Number(m) || 0);
+        return m.toLocaleString('en-US') + '×';
+      }
       function liveLabel() {
-        if (!slot.round) return '1.00×';
-        if (slot.round.phase === 'rocket') return Number(slot.round.liveMult || 1).toFixed(2) + '×';
+        if (!slot.round) return '40×';
+        if (slot.round.phase === 'rocket') return fmtMult(slot.round.liveMult || slot.round.startMult || 40);
         if (slot.round.crashed) return 'CRASH';
-        if (slot.round.multiplier) return Number(slot.round.multiplier).toFixed(2) + '×';
-        return '1.00×';
+        if (slot.round.multiplier) return fmtMult(slot.round.multiplier);
+        return fmtMult(slot.round.startMult || 40);
       }
       function calloutHtml() {
         if (!slot.round) return '';
         if (slot.round.phase === 'rocket') return '<div class="cosmic-call" id="ccCall">ROCKET CLIMBING · LOCK BEFORE IT CRASHES</div>';
-        if (slot.round.crashed) return '<div class="cosmic-call crash" id="ccCall">CRASHED! Straight-ups pay 25:1</div>';
+        if (slot.round.crashed) return '<div class="cosmic-call crash" id="ccCall">CRASHED! Bonus lost · straight-ups stay 35:1</div>';
         if (slot.round.multNumber != null) {
-          return '<div class="cosmic-call lock" id="ccCall">LOCKED ' + Number(slot.round.multiplier).toFixed(2) + '× ON #' + slot.round.multNumber + '!</div>';
+          return '<div class="cosmic-call lock" id="ccCall">LOCKED ' + fmtMult(slot.round.multiplier) + ' ON #' + slot.round.multNumber + '!</div>';
         }
         return '';
       }
@@ -77,17 +81,15 @@
 
       function body() {
         var html = '<div class="floor-status" id="floorStatus"></div>';
-        html += '<div class="rules-strip">Lock the rocket before it crashes. The locked multiplier lands on one straight-up number. Crash before lock: straights pay 25:1.</div>';
+        html += '<div class="rules-strip">Rocket starts at 40×–50× and climbs. Lock before it crashes. The locked multiplier replaces 35:1 on one straight-up. Crash before lock: the bonus is lost and straights stay 35:1.</div>';
         var stage = wheelHtml();
         var panel = UI.feltHtml({
           bets: slot.round ? (slot.lastBets || slot.bets) : slot.bets,
           european: true,
           prefix: 'cc',
-          modes: true,
-          mode: slot.mode,
           multNumber: slot.round && slot.round.multNumber,
           multiplier: slot.round && slot.round.multiplier
-        }) + '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Straight 35:1 unless the cosmic number hits</div>';
+        }) + '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Straight 35:1 unless the cosmic number hits · Splits and outside bets stay standard</div>';
         html += F.splitPlay(stage, panel);
         return html;
       }
@@ -102,7 +104,7 @@
           + '<button type="button" class="btn" data-act="cc-double">2X</button>'
           + '</div>';
         if (!slot.round) html += '<button type="button" class="pushroll" data-act="cc-launch">LAUNCH ROCKET</button>';
-        else if (phase === 'rocket') html += '<button type="button" class="pushroll lock" data-act="cc-lock" id="ccLockBtn">LOCK ' + Number(slot.round.liveMult || 1).toFixed(2) + '×</button>';
+        else if (phase === 'rocket') html += '<button type="button" class="pushroll lock" data-act="cc-lock" id="ccLockBtn">LOCK ' + fmtMult(slot.round.liveMult || slot.round.startMult || 40) + '</button>';
         else if (phase === 'drop') html += '<button type="button" class="pushroll" data-act="cc-drop">DROP BALL</button>';
         return html;
       }
@@ -113,11 +115,13 @@
         F.$('floorBody').className = 'floor-body cosmic';
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
+        UI.paintChips(F.$('floorBody'), slot.round ? (slot.lastBets || slot.bets) : slot.bets);
+        bindTable();
         var st = F.$('floorStatus');
         var phase = slot.round && slot.round.phase;
         if (st) {
           if (phase === 'rocket') st.textContent = 'LOCK THE MULTIPLIER';
-          else if (phase === 'drop') st.textContent = slot.round.crashed ? 'ROCKET CRASHED · DROP BALL' : ('LOCKED ' + Number(slot.round.multiplier).toFixed(2) + '× ON ' + slot.round.multNumber + ' · DROP BALL');
+          else if (phase === 'drop') st.textContent = slot.round.crashed ? 'ROCKET CRASHED · DROP BALL' : ('LOCKED ' + fmtMult(slot.round.multiplier) + ' ON ' + slot.round.multNumber + ' · DROP BALL');
           else st.textContent = slot.machine < 100 ? 'INSERT MONEY' : 'PLACE YOUR BETS';
         }
         if (phase === 'rocket') startClimb();
@@ -131,35 +135,36 @@
         F.sndChip(api);
         api.save(); render();
       }
-
-      function insideFrom(n) {
-        n = +n;
-        if (slot.mode === 'split') {
-          var nums = [n];
-          if (n >= 1 && n <= 36) {
-            if (n % 3 !== 0) nums.push(n + 1);
-            else if (n + 3 <= 36) nums.push(n + 3);
-          } else nums = [0, 1];
-          addBet({ type: 'split', nums: nums, amount: slot.chip });
-          return;
-        }
-        if (slot.mode === 'street' && n >= 1) {
-          var start = n - ((n - 1) % 3);
-          addBet({ type: 'street', nums: [start, start + 1, start + 2], amount: slot.chip });
-          return;
-        }
-        if (slot.mode === 'corner' && n >= 1) {
-          var a = n, b = n + 1, c = n + 3, d = n + 4;
-          if (n % 3 === 0) { a = n - 1; b = n; c = n + 2; d = n + 3; }
-          addBet({ type: 'corner', nums: [a, b, c, d].filter(function (x) { return x >= 1 && x <= 36; }), amount: slot.chip });
-          return;
-        }
-        if (slot.mode === 'six' && n >= 1) {
-          var s = n - ((n - 1) % 3);
-          addBet({ type: 'six', nums: [s, s + 1, s + 2, s + 3, s + 4, s + 5].filter(function (x) { return x <= 36; }), amount: slot.chip });
-          return;
-        }
-        addBet({ type: 'straight', n: n, amount: slot.chip });
+      function placeFelt(bet, cents) {
+        if (slot.round || !bet) return;
+        addBet(Object.assign({}, bet, { amount: cents || slot.chip }));
+      }
+      function removeFelt(key) {
+        if (slot.round || !key) return;
+        slot.undo = slot.undo || [];
+        slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
+        slot.bets = UI.removeKey(slot.bets, key);
+        F.sndChip(api); api.save(); render();
+      }
+      function moveFelt(key, bet) {
+        if (slot.round || !key || !bet) return;
+        var amt = UI.amountForKey(slot.bets, key);
+        if (!amt) return;
+        slot.undo = slot.undo || [];
+        slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
+        slot.bets = UI.removeKey(slot.bets, key);
+        slot.bets.push(Object.assign({}, bet, { amount: amt }));
+        F.sndChip(api); api.save(); render();
+      }
+      function bindTable() {
+        F.bindChips({
+          kind: 'roulette',
+          canBet: function () { return !slot.round && !slot.handpay; },
+          chip: function () { return slot.chip; },
+          place: placeFelt,
+          move: moveFelt,
+          remove: removeFelt
+        });
       }
 
       function climbSeconds() {
@@ -167,13 +172,14 @@
         return api.FAST ? t * 4.5 : t;
       }
       function currentMult() {
-        if (!slot.round || slot.round.phase !== 'rocket') return slot.round && slot.round.multiplier || 1;
+        if (!slot.round || slot.round.phase !== 'rocket') return slot.round && slot.round.multiplier || (slot.round && slot.round.startMult) || 40;
         var t = climbSeconds();
-        var m = 1 + t * 0.55 + t * t * 0.14;
-        return Math.min(M.COSMIC_MAX, Math.floor(m * 100) / 100);
+        var start = slot.round.startMult || 40;
+        var m = start + t * 12 + t * t * 4.5;
+        return Math.min(M.COSMIC_MAX, Math.floor(m));
       }
       function paintClimb(m) {
-        var label = m.toFixed(2) + '×';
+        var label = fmtMult(m);
         var el = F.$('ccMult');
         var big = F.$('ccMultBig');
         var lock = F.$('ccLockBtn');
@@ -184,7 +190,8 @@
         var bay = F.$('ccRocketBay');
         if (rocket && bay) {
           var travel = Math.max(24, bay.clientHeight - 58);
-          var pct = Math.min(1, Math.log(Math.max(1.01, m)) / Math.log(40));
+          var start = (slot.round && slot.round.startMult) || 40;
+          var pct = Math.min(1, Math.log(Math.max(start, m) / start) / Math.log(M.COSMIC_MAX / start));
           rocket.style.transform = 'translateY(' + (-travel * pct) + 'px)';
           var flame = F.$('ccFlame');
           if (flame) flame.style.transform = 'translateY(' + (-travel * pct) + 'px)';
@@ -203,9 +210,9 @@
           slot.round.elapsed = climbSeconds();
           slot.round.liveMult = m;
           paintClimb(m);
-          if (m - lastTone >= 0.45) {
+          if (m - lastTone >= 4) {
             lastTone = m;
-            api.tone(220 + Math.min(680, m * 18), 0.05, 'sawtooth', 0.035, 420 + m * 12);
+            api.tone(220 + Math.min(680, m * 0.6), 0.05, 'sawtooth', 0.035, 420 + m);
           }
           if (m >= slot.round.crashPoint) { crashRocket(); return; }
           climbTimer = requestAnimationFrame(tick);
@@ -230,9 +237,9 @@
       function lockAt(mult) {
         if (!slot.round || slot.round.phase !== 'rocket') return;
         stopClimb();
-        var locked = Math.max(1, Math.min(slot.round.crashPoint - 0.01, Number(mult) || currentMult()));
+        var locked = Math.max(slot.round.startMult || 40, Math.min(slot.round.crashPoint - 1, Math.floor(Number(mult) || currentMult())));
         if (locked >= slot.round.crashPoint) { crashRocket(); return; }
-        slot.round.multiplier = Math.floor(locked * 100) / 100;
+        slot.round.multiplier = locked;
         slot.round.liveMult = slot.round.multiplier;
         slot.round.multNumber = M.cosmicAssignNumber();
         slot.round.crashed = false;
@@ -251,12 +258,14 @@
         if (msg) { api.toast(msg); return; }
         busy = true;
         slot.lastBets = JSON.parse(JSON.stringify(slot.bets));
+        var startMult = M.cosmicStartMult();
         slot.round = {
           phase: 'rocket',
           wagered: wager,
           crashPoint: M.cosmicCrashPoint(),
-          multiplier: 1,
-          liveMult: 1,
+          startMult: startMult,
+          multiplier: startMult,
+          liveMult: startMult,
           elapsed: 0,
           crashed: false,
           multNumber: null
@@ -293,11 +302,11 @@
         slot.history = (slot.history || []).concat([pocket]).slice(-40);
         slot.lastPocket = pocket;
         slot.bets = [];
-        var note = 'Cosmic ' + pocket + (opts.crashed ? ' crash 25:1' : (' ' + opts.multiplier + '× on ' + opts.multNumber));
+        var note = 'Cosmic ' + pocket + (opts.crashed ? ' crash · straights 35:1' : (' ' + opts.multiplier + '× on ' + opts.multNumber));
         slot.round = null;
         busy = false;
         var col = color(pocket).toUpperCase();
-        var title = settled.payout > wagered ? '#' + pocket + ' ' + col + ' — YOU WIN ' + api.money(settled.payout) : (opts.crashed ? 'CRASHED — STRAIGHT-UPS 25:1 · ' + api.money(settled.payout) : (settled.payout > 0 ? '#' + pocket + ' ' + col + ' — ' + api.money(settled.payout) : '#' + pocket + ' ' + col + ' — HOUSE WINS'));
+        var title = settled.payout > wagered ? '#' + pocket + ' ' + col + ' — YOU WIN ' + api.money(settled.payout) : (opts.crashed ? 'CRASHED — STRAIGHT-UPS 35:1 · ' + api.money(settled.payout) : (settled.payout > 0 ? '#' + pocket + ' ' + col + ' — ' + api.money(settled.payout) : '#' + pocket + ' ' + col + ' — HOUSE WINS'));
         F.finishRound(api, slot, {
           payout: settled.payout,
           wagered: wagered,
@@ -328,8 +337,7 @@
       return {
         handleAct: function (act, el) {
           if (act === 'chip') { slot.chip = +el.dataset.cents; F.sndChip(api); render(); return true; }
-          if (act === 'cc-straight') { if (!slot.round) insideFrom(el.dataset.n); return true; }
-          if (act === 'cc-mode') { slot.mode = slot.mode === el.dataset.id ? '' : el.dataset.id; render(); return true; }
+          if (act === 'cc-straight') { if (!slot.round) addBet({ type: 'straight', n: +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'cc-out') { if (!slot.round) addBet({ type: el.dataset.id, amount: slot.chip }); return true; }
           if (act === 'cc-dozen') { if (!slot.round) addBet({ type: 'dozen', n: +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'cc-col') { if (!slot.round) addBet({ type: 'column', n: +el.dataset.n, amount: slot.chip }); return true; }
@@ -341,7 +349,7 @@
           if (act === 'cc-lock') { lockAt(currentMult()); return true; }
           if (act === 'cc-drop') { dropBall(); return true; }
           if (act === 'help') {
-            api.openSheet('<h2>COSMIC CRASH</h2><p>Interblock-style vertical-wheel roulette with a rocket multiplier. Place standard roulette bets, then Launch. The rocket climbs from 1.00×. Tap LOCK MULTIPLIER before it crashes. That multiplier is assigned to one straight-up number. DROP BALL sends the ball through the pegs into the vertical wheel. A hit on the cosmic number pays the locked multiplier on straight-up bets. Other bets pay standard odds. If the rocket crashes first, straights pay 25:1.</p>' + F.helpFoot(api));
+            api.openSheet('<h2>COSMIC CRASH</h2><p>Interblock-style vertical-wheel roulette with a rocket multiplier. The rocket starts at a random 40×–50× and climbs through 60×, 100×, 200×, 500×, and on rare hot launches past 1,000×. Lock before it crashes. The locked whole-number multiplier replaces the 35:1 straight-up on one chosen number: a $1 straight-up on a locked 100× pays 100:1 plus the stake. Splits, streets, corners, six-lines, and outside bets stay on standard roulette odds. If the rocket crashes before you lock, the bonus multiplier is lost and every straight-up stays at the standard 35:1.</p>' + F.helpFoot(api));
             return true;
           }
           if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }
@@ -353,7 +361,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { stopClimb(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { stopClimb(); if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

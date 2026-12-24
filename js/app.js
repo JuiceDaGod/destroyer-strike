@@ -516,6 +516,7 @@
     }).join('');
   }
   function showLobby() {
+    if (window.VEChipDnd) VEChipDnd.clear();
     if (ctrl) { ctrl.shutdown(); ctrl = null; }
     seated = null;
     gate = null;
@@ -994,12 +995,14 @@
       lastPointer = performance.now();
       var tile = e.target.closest && e.target.closest('[data-game]');
       if (tile && !(e.target.closest('[data-act]'))) { onTile(tile.dataset.game); return; }
+      if (window.VEChipDnd && VEChipDnd.takeConsumed()) return;
       var b = e.target.closest && e.target.closest('[data-act]');
       if (!b || b.disabled) return;
       runAct(b.dataset.act, b);
     });
     document.addEventListener('click', function (e) {
       if (performance.now() - lastPointer < 450) return;
+      if (window.VEChipDnd && VEChipDnd.takeConsumed()) return;
       var tile = e.target.closest && e.target.closest('[data-game]');
       if (tile && !(e.target.closest('[data-act]'))) { onTile(tile.dataset.game); return; }
       var b = e.target.closest && e.target.closest('[data-act]');

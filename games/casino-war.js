@@ -24,8 +24,8 @@
         html += '<div class="hand-lab">DEALER</div><div class="hand-row">' + F.cardHtml(r && r.dealer, 'lg') + (r && r.warD ? F.cardHtml(r.warD, 'lg') : '') + '</div>';
         html += '<div class="hand-lab">PLAYER</div><div class="hand-row">' + F.cardHtml(r && r.player, 'lg') + (r && r.warP ? F.cardHtml(r.warP, 'lg') : '') + '</div>';
         html += '<div class="game-acts">'
-          + F.spotBtn('w-ante', 'ante', 'ANTE', slot.ante || 0, 'war-spot')
-          + F.spotBtn('w-tie', 'tie', 'TIE 10:1', slot.tieBet || 0, 'war-spot')
+          + F.spotBtn('w-spot', 'ante', 'ANTE', slot.ante || 0, 'war-spot')
+          + F.spotBtn('w-spot', 'tie', 'TIE 10:1', slot.tieBet || 0, 'war-spot')
           + '</div>';
         return html;
       }
@@ -50,6 +50,7 @@
         F.$('floorBody').className = 'floor-body';
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
+        bindTable();
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round && slot.round.phase === 'war' ? 'WAR OR SURRENDER' : 'PLACE ANTE';
       }
@@ -113,14 +114,45 @@
         finish(s.payout, 'Surrender');
       }
 
+      function placeSpot(id, cents) {
+        if (slot.round) return;
+        cents = cents || slot.chip;
+        if (id === 'ante') slot.ante = (slot.ante || 0) + cents;
+        else slot.tieBet = (slot.tieBet || 0) + cents;
+        F.sndChip(api); api.save(); render();
+      }
+      function removeSpot(id) {
+        if (slot.round) return;
+        if (id === 'ante') slot.ante = 0; else slot.tieBet = 0;
+        F.sndChip(api); api.save(); render();
+      }
+      function moveSpot(from, to) {
+        if (slot.round || from === to) return;
+        var n = from === 'ante' ? (slot.ante || 0) : (slot.tieBet || 0);
+        if (!n) return;
+        removeSpot(from);
+        placeSpot(to, n);
+      }
+      function bindTable() {
+        F.bindChips({
+          kind: 'spots',
+          canBet: function () { return !slot.round && !slot.handpay; },
+          chip: function () { return slot.chip; },
+          place: placeSpot,
+          move: moveSpot,
+          remove: removeSpot
+        });
+      }
+
       F.$('stage').innerHTML = F.chrome('CASINO WAR');
       render();
       if (slot.handpay) F.openHandpay(api, slot, render);
       return {
         handleAct: function (act, el) {
           if (act === 'chip') { slot.chip = +el.dataset.cents; render(); return true; }
-          if (act === 'w-ante') { if (!slot.round) { slot.ante = (slot.ante || 0) + slot.chip; F.sndChip(api); render(); } return true; }
-          if (act === 'w-tie') { if (!slot.round) { slot.tieBet = (slot.tieBet || 0) + slot.chip; F.sndChip(api); render(); } return true; }
+          if (act === 'w-ante') { placeSpot('ante', slot.chip); return true; }
+          if (act === 'w-tie') { placeSpot('tie', slot.chip); return true; }
+          if (act === 'w-spot') { placeSpot(el.dataset.id, slot.chip); return true; }
           if (act === 'w-clear') { slot.ante = 0; slot.tieBet = 0; render(); return true; }
           if (act === 'w-deal') { deal(); return true; }
           if (act === 'w-war') { goWar(); return true; }
@@ -138,7 +170,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

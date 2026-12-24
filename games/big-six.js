@@ -8,7 +8,7 @@
     { id: 10, label: '$10  10:1' },
     { id: 20, label: '$20  20:1' },
     { id: 'joker', label: 'JOKER 40:1' },
-    { id: 'logo', label: 'LOGO 40:1' }
+    { id: 'logo', label: 'VEGAS STAR 40:1' }
   ];
 
   VE.register({
@@ -28,7 +28,7 @@
       }
       function body() {
         var html = '<div class="floor-status" id="floorStatus"></div>';
-        html += '<div class="rules-strip">54 stops · $1×24 · $2×15 · $5×7 · $10×4 · $20×2 · Joker · Logo</div>';
+        html += '<div class="rules-strip">54 stops · $1×24 · $2×15 · $5×7 · $10×4 · $20×2 · Joker · Vegas Star</div>';
         html += '<div class="sixwheel" id="sixwheel"></div>';
         html += '<div class="hand-lab" id="sixLand">' + (slot.lastLand != null ? String(M.BIG_SIX[slot.lastLand]).toUpperCase() : 'SPIN THE WHEEL') + '</div>';
         html += '<div class="game-acts">' + SPOTS.map(function (s) {
@@ -48,6 +48,7 @@
         F.$('floorBody').className = 'floor-body felt-red';
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
+        bindTable();
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round ? 'WHEEL SPINNING' : 'PLACE A BET';
       }
@@ -99,23 +100,50 @@
         tick();
       }
 
+      function spotId(id) { return id === 'joker' || id === 'logo' || id === 'star' ? (id === 'star' ? 'logo' : id) : +id; }
+      function placeSpot(id, cents) {
+        if (slot.round) return;
+        id = spotId(id);
+        slot.bets[id] = (slot.bets[id] || 0) + (cents || slot.chip);
+        F.sndChip(api); api.save(); render();
+      }
+      function removeSpot(id) {
+        if (slot.round) return;
+        slot.bets[spotId(id)] = 0;
+        F.sndChip(api); api.save(); render();
+      }
+      function moveSpot(from, to) {
+        if (slot.round) return;
+        from = spotId(from); to = spotId(to);
+        var n = slot.bets[from] || 0;
+        if (!n || from === to) return;
+        slot.bets[from] = 0;
+        slot.bets[to] = (slot.bets[to] || 0) + n;
+        F.sndChip(api); api.save(); render();
+      }
+      function bindTable() {
+        F.bindChips({
+          kind: 'spots',
+          canBet: function () { return !slot.round && !slot.handpay; },
+          chip: function () { return slot.chip; },
+          place: placeSpot,
+          move: moveSpot,
+          remove: removeSpot
+        });
+      }
+
       F.$('stage').innerHTML = F.chrome('BIG SIX');
       render();
       if (slot.handpay) F.openHandpay(api, slot, render);
       return {
         handleAct: function (act, el) {
           if (act === 'chip') { slot.chip = +el.dataset.cents; render(); return true; }
-          if (act === 'six-spot') {
-            if (slot.round) return true;
-            var id = el.dataset.id === 'joker' || el.dataset.id === 'logo' ? el.dataset.id : +el.dataset.id;
-            slot.bets[id] = (slot.bets[id] || 0) + slot.chip;
-            F.sndChip(api); api.save(); render(); return true;
-          }
+          if (act === 'six-spot') { placeSpot(el.dataset.id, slot.chip); return true; }
           if (act === 'six-clear') { slot.bets = {}; api.save(); render(); return true; }
           if (act === 'six-rebet') { slot.bets = Object.assign({}, slot.lastBets || {}); api.save(); render(); return true; }
           if (act === 'six-spin') { spin(); return true; }
           if (act === 'help') {
-            api.openSheet('<h2>BIG SIX</h2><p>Classic money wheel with 54 stops. Bet $1, $2, $5, $10, $20, Joker, or Logo. Matching spots pay 1:1 through 20:1. Joker and Logo pay 40:1.</p>' + F.helpFoot(api));
+            api.openSheet('<h2>BIG SIX</h2><p>Classic money wheel with 54 stops. Bet $1, $2, $5, $10, $20, Joker, or Vegas Star. Matching spots pay 1:1 through 20:1. Joker and Vegas Star pay 40:1. Drag chips onto a spot, move a stack, or drag it off the felt to pick it up.</p>' + F.helpFoot(api));
             return true;
           }
           if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }
@@ -127,7 +155,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });
