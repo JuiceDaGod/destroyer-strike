@@ -1,4 +1,4 @@
-const CACHE = 'vegas-experience-v15';
+const CACHE = 'vegas-experience-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,8 @@ const ASSETS = [
   './games/destroyer-math.js',
   './games/destroyer-strike.js',
   './games/casino-math.js',
+  './games/poker-tables-math.js',
+  './games/slot-math.js',
   './games/floor-bets.js',
   './games/blackjack-core.js',
   './games/blackjack.js',
@@ -34,7 +36,14 @@ const ASSETS = [
   './games/bingo.js',
   './games/big-six.js',
   './games/casino-war.js',
-  './games/three-card-poker.js'
+  './games/three-card-poker.js',
+  './games/ultimate-texas-holdem.js',
+  './games/mississippi-stud.js',
+  './games/let-it-ride.js',
+  './games/caribbean-stud.js',
+  './games/huff-n-mansion.js',
+  './games/dragon-orb.js',
+  './games/vegas-triple-7s.js'
 ];
 
 self.addEventListener('install', (event) => {

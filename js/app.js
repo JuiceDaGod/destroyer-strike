@@ -6,7 +6,7 @@
   var ATM_FEE = 599;
   var MARKER_LIMIT = 250000;
   var HAND_PAY = 200000;
-  var APP_VERSION = '1.1.2';
+  var APP_VERSION = '1.2.0';
   var UPDATE_APK = 'https://github.com/JuiceDaGod/destroyer-strike/releases/latest/download/VegasExperience.apk';
   var DENOMS = [
     { c: 1, label: '1¢', bets: [40, 80, 100, 200, 500, 1000] },
@@ -479,7 +479,14 @@
       bingo: '<svg viewBox="0 0 64 64"><rect x="14" y="12" width="36" height="40" rx="3" fill="#0a2040" stroke="#e0b44a"/><text x="32" y="28" text-anchor="middle" font-size="8" fill="#ffe7a0">BINGO</text><circle cx="24" cy="40" r="4" fill="#e0b44a"/><circle cx="40" cy="40" r="4" fill="#e0b44a"/></svg>',
       'big-six': '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#7a1824" stroke="#e0b44a" stroke-width="3"/><path d="M32 32 L32 12 A20 20 0 0 1 50 40 Z" fill="#e0b44a"/><circle cx="32" cy="32" r="5" fill="#fff6c8"/></svg>',
       'casino-war': '<svg viewBox="0 0 64 64"><rect x="10" y="18" width="20" height="28" rx="2" fill="#f7f1e4"/><rect x="34" y="18" width="20" height="28" rx="2" fill="#f7f1e4"/><text x="20" y="36" text-anchor="middle" font-size="12" fill="#1a1208">K</text><text x="44" y="36" text-anchor="middle" font-size="12" fill="#b01018">A</text></svg>',
-      'three-card-poker': '<svg viewBox="0 0 64 64"><rect x="8" y="20" width="16" height="24" rx="2" fill="#f7f1e4"/><rect x="24" y="16" width="16" height="24" rx="2" fill="#fff"/><rect x="40" y="20" width="16" height="24" rx="2" fill="#f7f1e4"/></svg>'
+      'three-card-poker': '<svg viewBox="0 0 64 64"><rect x="8" y="20" width="16" height="24" rx="2" fill="#f7f1e4"/><rect x="24" y="16" width="16" height="24" rx="2" fill="#fff"/><rect x="40" y="20" width="16" height="24" rx="2" fill="#f7f1e4"/></svg>',
+      'ultimate-texas-holdem': '<svg viewBox="0 0 64 64"><rect x="10" y="22" width="14" height="22" rx="2" fill="#f7f1e4"/><rect x="26" y="18" width="14" height="22" rx="2" fill="#fff"/><rect x="42" y="22" width="14" height="22" rx="2" fill="#f7f1e4"/><text x="32" y="54" text-anchor="middle" font-size="8" fill="#ffe7a0">UTH</text></svg>',
+      'mississippi-stud': '<svg viewBox="0 0 64 64"><rect x="18" y="14" width="28" height="36" rx="3" fill="#f7f1e4"/><text x="32" y="38" text-anchor="middle" font-size="14" fill="#b01018">MS</text></svg>',
+      'let-it-ride': '<svg viewBox="0 0 64 64"><circle cx="20" cy="32" r="10" fill="#e0b44a"/><circle cx="32" cy="32" r="10" fill="#c8962a"/><circle cx="44" cy="32" r="10" fill="#8a6410"/></svg>',
+      'caribbean-stud': '<svg viewBox="0 0 64 64"><rect x="14" y="16" width="36" height="32" rx="4" fill="#0a3a48" stroke="#e0b44a"/><text x="32" y="38" text-anchor="middle" font-size="12" fill="#ffe7a0">CS</text></svg>',
+      'huff-n-mansion': '<svg viewBox="0 0 64 64"><path d="M12 40 L32 16 L52 40 Z" fill="#e0b44a"/><rect x="20" y="40" width="24" height="12" fill="#b01018"/></svg>',
+      'dragon-orb': '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="16" fill="#e0a020"/><circle cx="32" cy="32" r="8" fill="#fff6c8"/></svg>',
+      'vegas-triple-7s': '<svg viewBox="0 0 64 64"><rect x="8" y="18" width="14" height="28" rx="2" fill="#f7f1e4"/><rect x="25" y="18" width="14" height="28" rx="2" fill="#f7f1e4"/><rect x="42" y="18" width="14" height="28" rx="2" fill="#f7f1e4"/><text x="32" y="38" text-anchor="middle" font-size="12" fill="#b01018">7</text></svg>'
     };
     return '<span class="emblem" aria-hidden="true">' + (art[id] || art.roulette) + '</span>';
   }
@@ -488,7 +495,12 @@
     paintMute();
     var floor = $('floor');
     if (!floor) return;
-    floor.innerHTML = VE.all().map(function (mod) {
+    var sections = [
+      { id: 'floor', title: 'CASINO FLOOR' },
+      { id: 'poker', title: 'POKER' },
+      { id: 'slots', title: 'SLOTS' }
+    ];
+    function tileHtml(mod) {
       var st = S.games[mod.id];
       if (!mod.available) {
         return '<div class="tile soon" data-game="' + mod.id + '" aria-disabled="true">'
@@ -515,6 +527,11 @@
         + '<span class="note">' + (mod.note || '') + '</span>'
         + '<span class="bal">' + bal + '</span>'
         + '<span class="flag">' + flag + '</span></button>';
+    }
+    floor.innerHTML = sections.map(function (sec) {
+      var mods = VE.all().filter(function (mod) { return (mod.section || 'floor') === sec.id; });
+      if (!mods.length) return '';
+      return '<div class="lobby-sec">' + sec.title + '</div>' + mods.map(tileHtml).join('');
     }).join('');
   }
   function showLobby() {
