@@ -158,6 +158,57 @@
     return true;
   }
 
+  function clampShip(ship) {
+    var size = ship.size;
+    var horiz = !!ship.horiz;
+    var r = ship.r | 0;
+    var c = ship.c | 0;
+    if (horiz) {
+      r = Math.max(0, Math.min(5, r));
+      c = Math.max(0, Math.min(6 - size, c));
+    } else {
+      c = Math.max(0, Math.min(5, c));
+      r = Math.max(0, Math.min(6 - size, r));
+    }
+    return { id: ship.id, size: size, r: r, c: c, horiz: horiz };
+  }
+
+  function occupancy(fleet) {
+    var grid = [];
+    for (var r = 0; r < 6; r++) grid.push([[], [], [], [], [], []]);
+    (fleet || []).forEach(function (ship) {
+      if (!ship) return;
+      shipCells(ship).forEach(function (cell) {
+        var rr = cell[0], cc = cell[1];
+        if (rr >= 0 && cc >= 0 && rr < 6 && cc < 6) grid[rr][cc].push(ship.id);
+      });
+    });
+    return grid;
+  }
+
+  function overlapKeys(fleet) {
+    var keys = [];
+    var grid = occupancy(fleet);
+    for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) {
+      if (grid[r][c].length > 1) keys.push(r + ',' + c);
+    }
+    return keys;
+  }
+
+  function placedFleet(fleet) {
+    if (!fleet || fleet.length !== 4) return false;
+    for (var i = 0; i < 4; i++) {
+      var ship = fleet[i];
+      if (!ship || ship.id !== i || ship.size !== SIZES[i]) return false;
+      var cells = shipCells(ship);
+      for (var k = 0; k < cells.length; k++) {
+        var r = cells[k][0], c = cells[k][1];
+        if (r < 0 || c < 0 || r > 5 || c > 5) return false;
+      }
+    }
+    return true;
+  }
+
   function paintFleet(fleet) {
     var grid = emptyGrid();
     for (var i = 0; i < fleet.length; i++) {
@@ -266,6 +317,10 @@
     shipCells: shipCells,
     fits: fits,
     paintFleet: paintFleet,
+    clampShip: clampShip,
+    occupancy: occupancy,
+    overlapKeys: overlapKeys,
+    placedFleet: placedFleet,
     defaultFleet: defaultFleet,
     fleetFromGrid: fleetFromGrid,
     validFleet: validFleet,

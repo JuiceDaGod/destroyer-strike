@@ -1,0 +1,442 @@
+/* Headless UI audit for the Vegas Experience floor.
+   node sim/ui-audit.js */
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const VIEWPORTS = [
+  { name: 'phone-360', width: 360, height: 780 },
+  { name: 'phone-412', width: 412, height: 915 },
+  { name: 'tablet-1280', width: 1280, height: 800 }
+];
+const GAMES = [
+  { id: 'lobby', name: 'Lobby' },
+  { id: 'destroyer-strike', name: 'Destroyer Strike', primary: '#play', bet: 'destroyer', chipSel: '.bet-chip', after: destroyerAfter },
+  { id: 'blackjack', name: 'Blackjack', primary: '[data-act="bj-deal"]', chip: '[data-act="chip"][data-cents="500"]', after: blackjackAfter },
+  { id: 'free-bet-blackjack', name: 'Free Bet Blackjack', primary: '[data-act="bj-deal"]', chip: '[data-act="chip"][data-cents="500"]', after: blackjackAfter },
+  { id: 'blackjack-trainer', name: 'Blackjack Trainer', primary: '[data-act="tr-hit"]', practice: true, chip: false, after: trainerAfter },
+  { id: 'baccarat', name: 'Baccarat', primary: '[data-act="bac-deal"]', spot: '[data-act="bac-spot"][data-id="player"]' },
+  { id: 'no-commission-baccarat', name: 'Super 6 Baccarat', primary: '[data-act="bac-deal"]', spot: '[data-act="bac-spot"][data-id="player"]' },
+  { id: 'roulette', name: 'Classic Roulette', primary: '[data-act="r-spin"]', spot: '[data-act="r-straight"][data-n="17"]', extra: '[data-act="r-out"][data-id="red"]' },
+  { id: 'cosmic-crash', name: 'Cosmic Crash', primary: '[data-act="cc-launch"]', spot: '[data-act="cc-straight"][data-n="17"]', extra: '[data-act="cc-out"][data-id="red"]', after: cosmicAfter },
+  { id: 'double-spin-roulette', name: 'Double Spin Roulette', primary: '[data-act="ds-drop"]', spot: '[data-act="ds-straight"][data-n="17"]', extra: '[data-act="ds-bonus"]', after: doubleAfter },
+  { id: 'bubble-craps', name: 'Bubble Craps', primary: '[data-act="c-roll"]', spot: '[data-act="c-bet"][data-id="pass"]' },
+  { id: 'crapless-craps', name: 'Crapless Craps', primary: '[data-act="cl-roll"]', spot: '[data-act="cl-bet"][data-id="pass"]' },
+  { id: 'video-poker', name: 'Video Poker', primary: '[data-act="vp-deal"]', chipSel: '.bet-chip', after: videoAfter },
+  { id: 'keno', name: 'Keno', primary: '[data-act="k-play"]', spot: '[data-act="k-quick"]', chipSel: '.bet-chip, .keno-board button.pick' },
+  { id: 'bingo', name: 'Bingo', primary: '[data-act="b-play"]', chipSel: '.bet-chip' },
+  { id: 'big-six', name: 'Big Six Wheel', primary: '[data-act="six-spin"]', spot: '[data-act="six-spot"][data-id="1"]' },
+  { id: 'casino-war', name: 'Casino War', primary: '[data-act="w-deal"]', spot: '[data-act="w-ante"]', after: warAfter },
+  { id: 'three-card-poker', name: 'Three Card Poker', primary: '[data-act="t-deal"]', spot: '[data-act="t-ante"]', after: threeAfter }
+];
+
+let failed = 0;
+function ok(name, cond, detail) {
+  if (cond) console.log('ok  ', name);
+  else {
+    failed++;
+    console.error('FAIL', name, detail == null ? '' : detail);
+  }
+}
+
+function mime(file) {
+  if (file.endsWith('.html')) return 'text/html; charset=utf-8';
+  if (file.endsWith('.js')) return 'text/javascript; charset=utf-8';
+  if (file.endsWith('.css')) return 'text/css; charset=utf-8';
+  if (file.endsWith('.json')) return 'application/json';
+  if (file.endsWith('.png')) return 'image/png';
+  if (file.endsWith('.svg')) return 'image/svg+xml';
+  return 'application/octet-stream';
+}
+
+function startServer() {
+  return new Promise(function (resolve) {
+    const server = http.createServer(function (req, res) {
+      const url = decodeURIComponent((req.url || '/').split('?')[0]);
+      let file = path.join(ROOT, url === '/' ? 'index.html' : url.replace(/^\//, ''));
+      if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
+      fs.readFile(file, function (err, data) {
+        if (err) { res.writeHead(404); res.end('missing'); return; }
+        res.writeHead(200, { 'Content-Type': mime(file), 'Cache-Control': 'no-store' });
+        res.end(data);
+      });
+    });
+    server.listen(0, '127.0.0.1', function () {
+      resolve({ server: server, port: server.address().port });
+    });
+  });
+}
+
+function loadPuppeteer() {
+  try { return require('puppeteer-core'); } catch (e) {}
+  try { return require('puppeteer'); } catch (e2) {}
+  try { return require('/tmp/ve-audit/node_modules/puppeteer-core'); } catch (e3) {}
+  return null;
+}
+
+async function ensurePuppeteer() {
+  let puppeteer = loadPuppeteer();
+  if (puppeteer) return puppeteer;
+  await new Promise(function (resolve, reject) {
+    const child = spawn('npm', ['install', '--no-fund', '--no-audit', 'puppeteer-core@23'], {
+      cwd: '/tmp/ve-audit',
+      stdio: 'inherit'
+    });
+    child.on('exit', function (code) { code === 0 ? resolve() : reject(new Error('npm install puppeteer-core failed')); });
+  });
+  return require('/tmp/ve-audit/node_modules/puppeteer-core');
+}
+
+function chromePath() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/usr/local/bin/google-chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
+  ].filter(Boolean);
+  return candidates.find(function (p) { try { fs.accessSync(p); return true; } catch (e) { return false; } });
+}
+
+async function tap(page, selector) {
+  await page.waitForSelector(selector, { timeout: 8000 });
+  await page.$eval(selector, function (el) { el.scrollIntoView({ block: 'center', inline: 'nearest' }); });
+  const handle = await page.$(selector);
+  const box = await handle.boundingBox();
+  if (!box) throw new Error('No box for ' + selector);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+async function boot(page, origin) {
+  await page.goto(origin + '/index.html?fast=1', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(function () {
+    localStorage.clear();
+  });
+  await page.goto(origin + '/index.html?fast=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#amt', { timeout: 8000 });
+  await page.click('#amt');
+  await page.type('#amt', '500');
+  await tap(page, '#gate-go');
+  await page.waitForSelector('#lobby:not([hidden])', { timeout: 8000 });
+}
+
+async function openGame(page, id) {
+  await tap(page, '[data-game="' + id + '"]');
+  const sit = await page.$('[data-act="sit-bill"], [data-act="sit-skip"]');
+  if (sit) {
+    const bill = await page.$('[data-act="sit-bill"][data-cents="10000"]');
+    if (bill) await tap(page, '[data-act="sit-bill"][data-cents="10000"]');
+    else await tap(page, '[data-act="sit-skip"]');
+  }
+  await page.waitForSelector('#stage:not([hidden])', { timeout: 8000 });
+  await page.waitForSelector('#cabinet, #floorBody, #play', { timeout: 8000 });
+}
+
+async function dismissResult(page) {
+  await page.waitForSelector('[data-act="result-ok"]', { timeout: 10000 });
+  const banner = await page.evaluate(function () {
+    const title = document.getElementById('resultTitle');
+    const detail = document.getElementById('resultDetail');
+    return {
+      title: title ? title.textContent.trim() : '',
+      detail: detail ? detail.textContent.trim() : '',
+      ok: !!document.querySelector('[data-act="result-ok"]')
+    };
+  });
+  if (!banner.title) throw new Error('Result banner missing winner text');
+  await tap(page, '[data-act="result-ok"]');
+  await page.waitForSelector('[data-act="result-ok"]', { hidden: true, timeout: 5000 }).catch(function () {});
+  return banner;
+}
+
+async function goLobby(page) {
+  if (await page.$('[data-act="result-ok"]')) await tap(page, '[data-act="result-ok"]');
+  const lobbyBtn = await page.$('[data-act="lobby"]');
+  if (lobbyBtn) {
+    await tap(page, '[data-act="lobby"]');
+    const leave = await page.$('[data-act="leave-credits"], [data-act="leave-ticket"]');
+    if (leave) await tap(page, '[data-act="leave-credits"]');
+  }
+  await page.waitForSelector('#lobby:not([hidden])', { timeout: 8000 });
+}
+
+function scrollReport() {
+  const nodes = ['#floor', '#stage', '#lobby', '.floor-body', '.glass', '#cabinet', '#app'];
+  const bad = [];
+  nodes.forEach(function (sel) {
+    document.querySelectorAll(sel).forEach(function (el) {
+      if (!el || el.hidden) return;
+      const st = getComputedStyle(el);
+      const overflowY = st.overflowY;
+      if (el.scrollHeight > el.clientHeight + 2 && overflowY === 'hidden') {
+        bad.push(sel + ' overflowY=' + overflowY + ' scroll=' + el.scrollHeight + '/' + el.clientHeight);
+      }
+    });
+  });
+  const body = document.querySelector('.floor-body, .glass, #floor');
+  let bodyOk = true;
+  if (body) {
+    const st = getComputedStyle(body);
+    bodyOk = st.overflowY === 'auto' || st.overflowY === 'scroll' || body.scrollHeight <= body.clientHeight + 2;
+  }
+  return { bad: bad, bodyOk: bodyOk };
+}
+
+async function primaryReady(page, selector) {
+  await page.waitForSelector(selector, { timeout: 8000 });
+  return page.$eval(selector, function (el) {
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const r = el.getBoundingClientRect();
+    const st = getComputedStyle(el);
+    const visible = r.width > 8 && r.height > 8 && st.visibility !== 'hidden' && st.display !== 'none';
+    const inView = r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+    return { visible: visible, inView: inView, disabled: !!el.disabled, text: (el.textContent || '').trim() };
+  });
+}
+
+async function trainerAfter(page) {
+  await page.waitForSelector('#trCoach', { timeout: 8000 });
+  for (let i = 0; i < 24; i++) {
+    if (await page.$('#trResult')) return;
+    const stand = await page.$('[data-act="tr-stand"]:not([disabled])');
+    const hit = await page.$('[data-act="tr-hit"]:not([disabled])');
+    if (stand) { await tap(page, '[data-act="tr-stand"]'); continue; }
+    if (hit) { await tap(page, '[data-act="tr-hit"]'); continue; }
+    await new Promise(function (r) { setTimeout(r, 80); });
+  }
+  await page.waitForSelector('#trResult', { timeout: 8000 });
+}
+
+async function warAfter(page) {
+  for (let i = 0; i < 20; i++) {
+    if (await page.$('[data-act="result-ok"]')) return;
+    if (await page.$('[data-act="w-surr"]')) { await tap(page, '[data-act="w-surr"]'); continue; }
+    await new Promise(function (r) { setTimeout(r, 80); });
+  }
+}
+
+async function blackjackAfter(page) {
+  for (let i = 0; i < 24; i++) {
+    if (await page.$('[data-act="result-ok"]')) return;
+    const stand = await page.$('[data-act="bj-stand"]:not([disabled])');
+    const ins = await page.$('[data-act="bj-noins"]');
+    if (ins) { await tap(page, '[data-act="bj-noins"]'); continue; }
+    if (stand) { await tap(page, '[data-act="bj-stand"]'); continue; }
+    await new Promise(function (r) { setTimeout(r, 80); });
+  }
+}
+
+async function waitText(page, selector, test, timeout) {
+  const start = Date.now();
+  while (Date.now() - start < (timeout || 8000)) {
+    const text = await page.$eval(selector, function (el) { return (el.textContent || '').trim(); }).catch(function () { return ''; });
+    if (test(text)) return text;
+    await new Promise(function (r) { setTimeout(r, 50); });
+  }
+  throw new Error('Timed out waiting for ' + selector);
+}
+
+async function cosmicAfter(page) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const lockReady = await page.$('[data-act="cc-lock"]');
+    if (!lockReady) {
+      if (await page.$('[data-act="cc-drop"]')) await tap(page, '[data-act="cc-drop"]');
+      await page.waitForSelector('[data-act="cc-launch"]', { timeout: 8000 });
+      await tap(page, '[data-act="cc-straight"][data-n="17"]');
+      await tap(page, '[data-act="cc-launch"]');
+    }
+    await page.waitForSelector('[data-act="cc-lock"], [data-act="cc-drop"]', { timeout: 8000 });
+    if (!(await page.$('[data-act="cc-lock"]'))) continue;
+    await waitText(page, '#ccMultBig', function (t) {
+      const n = parseFloat(String(t).replace('×', ''));
+      return n > 1.00;
+    }, 8000);
+    if (!(await page.$('[data-act="cc-lock"]'))) continue;
+    const lockText = await page.$eval('[data-act="cc-lock"]', function (el) { return el.textContent; });
+    if (!/LOCK\s+\d/.test(lockText)) throw new Error('Lock button missing live multiplier: ' + lockText);
+    await tap(page, '[data-act="cc-lock"]');
+    await page.waitForSelector('[data-act="cc-drop"]', { timeout: 8000 });
+    const locked = await page.evaluate(function () {
+      return {
+        badge: !!document.querySelector('.cosmic-badge'),
+        hit: !!document.querySelector('.cosmic-hit'),
+        call: (document.getElementById('ccCall') || {}).textContent || '',
+        drop: !!document.querySelector('[data-act="cc-drop"]'),
+        spinning: !!document.querySelector('.vwheel.spinning, .wheel-svg')
+      };
+    });
+    if (!locked.drop) throw new Error('DROP BALL missing after lock');
+    if (!locked.badge && !locked.hit) throw new Error('Locked number badge missing');
+    if (!/LOCKED/.test(locked.call)) throw new Error('Lock callout missing: ' + locked.call);
+    await tap(page, '[data-act="cc-drop"]');
+    await page.waitForSelector('.vwheel.spinning, #ccBall:not([hidden])', { timeout: 8000 }).catch(function () {});
+    await waitText(page, '#floorStatus', function (t) { return /\$/.test(t) && /GREEN|RED|BLACK|\d/.test(t); }, 8000);
+    await page.waitForSelector('[data-act="result-ok"]', { timeout: 8000 });
+    return;
+  }
+  throw new Error('Could not complete a Cosmic Crash lock round');
+}
+
+async function destroyerAfter(page) {
+  for (let i = 0; i < 36; i++) {
+    if (await page.$('[data-act="result-ok"]')) return;
+    const play = await page.$('#play');
+    if (!play) break;
+    const label = await page.$eval('#playL', function (el) { return el.textContent; });
+    const disabled = await page.$eval('#play', function (el) { return el.disabled; });
+    const offer = await page.$('.banner.offer:not([hidden])');
+    if (offer) {
+      await tap(page, '.banner.offer');
+    } else if (/FIRE|PLAY|BUY/.test(label) && !disabled) {
+      await tap(page, '#play');
+    }
+    await new Promise(function (r) { setTimeout(r, 60); });
+  }
+}
+
+async function doubleAfter(page) {
+  const bonus = await page.$('[data-act="ds-bonus-drop"]');
+  if (bonus) await tap(page, '[data-act="ds-bonus-drop"]');
+}
+
+async function videoAfter(page) {
+  await page.waitForSelector('[data-act="vp-deal"]', { timeout: 8000 });
+  const label = await page.$eval('[data-act="vp-deal"]', function (el) { return el.textContent; });
+  if (/DRAW/.test(label)) await tap(page, '[data-act="vp-deal"]');
+}
+
+async function threeAfter(page) {
+  const play = await page.$('[data-act="t-play"]');
+  if (play) await tap(page, '[data-act="t-play"]');
+}
+
+async function placeBet(page, game) {
+  if (game.practice) return;
+  if (game.bet === 'destroyer') {
+    const rand = await page.$('[data-act="randomize"]');
+    if (rand) await tap(page, '[data-act="randomize"]');
+    return;
+  }
+  if (game.spot) await tap(page, game.spot);
+  if (game.extra) await tap(page, game.extra);
+  if (game.chip) await tap(page, game.chip);
+  if (game.id === 'keno') {
+    const picks = await page.$$('.keno-board button.pick');
+    if (picks.length < 2) await tap(page, '[data-act="k-quick"]');
+  }
+}
+
+async function auditScreen(page, origin, vp, game) {
+  const errors = [];
+  const onErr = function (err) { errors.push(String(err)); };
+  const onPage = function (err) { errors.push(String(err)); };
+  const onConsole = function (msg) { if (msg.type() === 'error') errors.push(msg.text()); };
+  page.on('pageerror', onPage);
+  page.on('error', onErr);
+  page.on('console', onConsole);
+
+  await page.setViewport({ width: vp.width, height: vp.height, deviceScaleFactor: 1, isMobile: vp.width < 800, hasTouch: true });
+  await boot(page, origin);
+
+  if (game.id !== 'lobby') await openGame(page, game.id);
+
+  const scroll = await page.evaluate(scrollReport);
+  ok(vp.name + ' ' + game.name + ' no hidden overflow trap', scroll.bad.length === 0, scroll.bad.join('; '));
+  ok(vp.name + ' ' + game.name + ' scroll container allows pan', scroll.bodyOk);
+
+  if (game.id === 'lobby') {
+    const tiles = await page.$$eval('#floor .tile.live', function (nodes) { return nodes.length; });
+    ok(vp.name + ' Lobby has live tiles', tiles >= 17, 'tiles=' + tiles);
+  } else {
+    await placeBet(page, game);
+    if (game.chip !== false) {
+      const chipSel = game.chipSel || '.bet-chip, .bet-spot.on, .rfelt button.on';
+      const chips = await page.$$(chipSel);
+      ok(vp.name + ' ' + game.name + ' shows a bet chip/indicator', chips.length > 0, 'none for ' + chipSel);
+    }
+    const primary = await primaryReady(page, game.primary);
+    ok(vp.name + ' ' + game.name + ' primary control visible', primary.visible && primary.inView, JSON.stringify(primary));
+    ok(vp.name + ' ' + game.name + ' primary control enabled', !primary.disabled, JSON.stringify(primary));
+    await tap(page, game.primary);
+    if (game.after) await game.after(page);
+    if (!game.practice) {
+      const banner = await dismissResult(page);
+      ok(vp.name + ' ' + game.name + ' result banner names the outcome', banner.title.length > 3, JSON.stringify(banner));
+      const gone = await page.$('[data-act="result-ok"]');
+      ok(vp.name + ' ' + game.name + ' result banner dismisses on CONTINUE', !gone);
+    } else {
+      const coach = await page.$eval('#trCoach', function (el) { return (el.textContent || '').trim(); }).catch(function () { return ''; });
+      ok(vp.name + ' Blackjack Trainer grades the first choice', /BY THE BOOK/.test(coach), coach);
+      const outcome = await page.$eval('#trResult strong', function (el) { return (el.textContent || '').trim(); }).catch(function () { return ''; });
+      ok(vp.name + ' Blackjack Trainer plays the hand out', /YOU WIN|DEALER WINS|PUSH|BUST|SURRENDERED|SPLIT RESULT/.test(outcome), outcome);
+      await page.waitForSelector('[data-act="tr-next"]:not([disabled])', { timeout: 8000 });
+      await tap(page, '[data-act="tr-next"]');
+    }
+    let finish = { status: '', ready: false };
+    for (let i = 0; i < 40; i++) {
+      finish = await page.evaluate(function () {
+        const st = document.getElementById('floorStatus') || document.getElementById('status');
+        const status = st ? st.textContent : '';
+        const launch = document.querySelector('[data-act="cc-launch"], [data-act="r-spin"], [data-act="ds-drop"], [data-act="bj-deal"]:not([disabled]), [data-act="bac-deal"], [data-act="c-roll"], [data-act="cl-roll"], [data-act="vp-deal"], [data-act="k-play"], [data-act="b-play"], [data-act="six-spin"], [data-act="w-deal"], [data-act="t-deal"], [data-act="tr-next"], #play');
+        return { status: status, ready: !!launch };
+      });
+      if (finish.ready) break;
+      await new Promise(function (r) { setTimeout(r, 100); });
+    }
+    ok(vp.name + ' ' + game.name + ' round finished and table is playable again', finish.ready, JSON.stringify(finish));
+    if (game.id !== 'lobby') await goLobby(page);
+  }
+
+  ok(vp.name + ' ' + game.name + ' zero console/page errors', errors.length === 0, errors.join(' | '));
+  page.off('pageerror', onPage);
+  page.off('error', onErr);
+  page.off('console', onConsole);
+}
+
+async function main() {
+  const puppeteer = await ensurePuppeteer();
+  const chrome = chromePath();
+  if (!chrome) {
+    console.error('Chrome is required for sim/ui-audit.js');
+    process.exit(1);
+  }
+  const srv = await startServer();
+  const origin = 'http://127.0.0.1:' + srv.port;
+  const browser = await puppeteer.launch({
+    executablePath: chrome,
+    headless: 'new',
+    args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage']
+  });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
+    for (const vp of VIEWPORTS) {
+      for (const game of GAMES) {
+        try {
+          await auditScreen(page, origin, vp, game);
+        } catch (err) {
+          failed++;
+          console.error('FAIL', vp.name, game.name, err && err.stack ? err.stack : err);
+        }
+      }
+    }
+  } finally {
+    await browser.close();
+    srv.server.close();
+  }
+  if (failed) {
+    console.error('\n' + failed + ' UI audit checks failed');
+    process.exit(1);
+  }
+  console.log('\nUI audit passed');
+}
+
+main().catch(function (err) {
+  console.error(err);
+  process.exit(1);
+});

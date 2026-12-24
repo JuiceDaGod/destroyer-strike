@@ -27,9 +27,16 @@
         html += '<div class="hand-lab">PLAYER' + (r ? ' · ' + M.evalThree(r.player).name : '') + '</div><div class="hand-row">'
           + (r ? r.player.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null) + F.cardHtml(null))
           + '</div>';
-        html += F.rackHtml(slot.chip);
-        html += '<div class="hand-lab">ANTE ' + api.money(slot.ante || 0) + ' · PAIR PLUS ' + api.money(slot.pairPlus || 0) + '</div>';
-        html += '<div class="felt-acts">'
+        html += '<div class="game-acts">'
+          + F.spotBtn('t-ante', 'ante', 'ANTE', slot.ante || 0, 'tcp-spot')
+          + F.spotBtn('t-pp', 'pp', 'PAIR PLUS', slot.pairPlus || 0, 'tcp-spot')
+          + '</div>';
+        return html;
+      }
+      function actions() {
+        var r = slot.round;
+        var html = F.rackHtml(slot.chip)
+          + '<div class="felt-acts">'
           + '<button type="button" class="btn" data-act="t-ante">ANTE</button>'
           + '<button type="button" class="btn" data-act="t-pp">PAIR PLUS</button>'
           + '<button type="button" class="btn" data-act="t-clear">CLEAR</button>'
@@ -46,17 +53,24 @@
         F.paintMeters(api, slot, (slot.ante || 0) + (slot.pairPlus || 0), slot.lastWin);
         F.$('floorBody').className = 'floor-body';
         F.$('floorBody').innerHTML = body();
+        F.setActions(actions());
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round && slot.round.phase === 'decide' ? 'PLAY OR FOLD' : 'PLACE ANTE';
       }
       function finish(payout, note) {
         slot.round = null;
         busy = false;
-        var kind = F.settle(api, slot, payout, note);
-        render();
+        var wagered = (slot.ante || 0) + (slot.pairPlus || 0);
+        var title = payout > wagered ? 'YOU WIN! +' + api.money(payout) : (payout > 0 ? note : 'HOUSE WINS');
+        F.finishRound(api, slot, {
+          payout: payout,
+          wagered: wagered,
+          title: title,
+          detail: note + ' · ' + api.money(payout),
+          note: note
+        }, render);
         var st = F.$('floorStatus');
         if (st) st.textContent = note + ' · ' + api.money(payout);
-        if (kind === 'handpay') F.openHandpay(api, slot, render);
       }
       function prepareCashOut() {
         if (slot.round && slot.round.phase === 'decide') fold();
@@ -93,7 +107,7 @@
         r.showDealer = true;
         var s = M.settleThreeCard(r.player, r.dealer, { ante: r.ante, pairPlus: r.pairPlus }, true);
         render();
-        api.wait(250).then(function () { finish(s.payout, s.lines.join(' · ')); });
+        api.wait(F.pace(api, 'reveal')).then(function () { finish(s.payout, s.lines.join(' · ')); });
       }
       function fold() {
         var r = slot.round;

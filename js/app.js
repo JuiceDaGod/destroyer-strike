@@ -75,7 +75,7 @@
     S.log.unshift({ t: Date.now(), type: type, cents: num(cents), note: note || '' });
     if (S.log.length > 200) S.log.length = 200;
   }
-  function wait(ms) { return new Promise(function (r) { setTimeout(r, (FAST || REDUCE) ? Math.min(ms, 12) : ms); }); }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, FAST ? Math.min(ms, 12) : ms); }); }
   function toast(msg) {
     var t = $('toast');
     t.textContent = msg;
@@ -459,6 +459,28 @@
     showLobby();
     history.replaceState({ ve: 'lobby' }, '');
   }
+  function emblem(id) {
+    var art = {
+      'destroyer-strike': '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#7ad7ff" stroke-width="2"/><circle cx="32" cy="32" r="12" fill="none" stroke="#7ad7ff" stroke-width="1.4"/><path d="M32 8v48M8 32h48" stroke="#b8f0ff" stroke-width="1.2"/><circle cx="40" cy="24" r="3" fill="#ffe7a0"/></svg>',
+      blackjack: '<svg viewBox="0 0 64 64"><rect x="14" y="12" width="24" height="34" rx="3" fill="#f7f1e4" stroke="#c9a24a"/><rect x="26" y="18" width="24" height="34" rx="3" fill="#fff" stroke="#c9a24a"/><text x="38" y="40" text-anchor="middle" font-size="16" fill="#b01018">A</text></svg>',
+      'free-bet-blackjack': '<svg viewBox="0 0 64 64"><rect x="16" y="14" width="32" height="38" rx="4" fill="#f7f1e4" stroke="#e0b44a"/><text x="32" y="38" text-anchor="middle" font-size="14" fill="#1a1208">21</text></svg>',
+      'blackjack-trainer': '<svg viewBox="0 0 64 64"><path d="M12 18h28v30H12z" fill="#f4e2b0" stroke="#c9a24a"/><path d="M40 18l12 6v30l-12-6z" fill="#e0b44a"/><path d="M18 26h16M18 32h16M18 38h12" stroke="#6a4a18" stroke-width="1.6"/></svg>',
+      baccarat: '<svg viewBox="0 0 64 64"><rect x="12" y="16" width="18" height="28" rx="2" fill="#f7f1e4"/><rect x="34" y="16" width="18" height="28" rx="2" fill="#f7f1e4"/><text x="21" y="35" text-anchor="middle" font-size="12" fill="#1d4ed8">P</text><text x="43" y="35" text-anchor="middle" font-size="12" fill="#b01018">B</text></svg>',
+      'no-commission-baccarat': '<svg viewBox="0 0 64 64"><rect x="18" y="12" width="28" height="40" rx="3" fill="#f7f1e4" stroke="#e0b44a"/><text x="32" y="38" text-anchor="middle" font-size="18" fill="#b01018">6</text></svg>',
+      roulette: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#3a2410" stroke="#e0b44a" stroke-width="3"/><circle cx="32" cy="32" r="14" fill="#0a7a32"/><circle cx="32" cy="32" r="6" fill="#c9a24a"/><circle cx="46" cy="22" r="3" fill="#fff"/></svg>',
+      'cosmic-crash': '<svg viewBox="0 0 64 64"><path d="M32 8l8 22h-6v18h-4V30h-6z" fill="#ffe7a0"/><path d="M28 50c2 6 6 6 8 0" fill="#ff6a20"/><circle cx="18" cy="18" r="1.4" fill="#fff"/><circle cx="48" cy="14" r="1.2" fill="#fff"/><circle cx="50" cy="36" r="1" fill="#b8f0ff"/></svg>',
+      'double-spin-roulette': '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#1a1008" stroke="#e0b44a" stroke-width="3"/><circle cx="32" cy="32" r="12" fill="none" stroke="#ffe7a0" stroke-width="2"/><circle cx="32" cy="32" r="5" fill="#d4a017"/></svg>',
+      'bubble-craps': '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="34" rx="22" ry="16" fill="rgba(180,230,255,.18)" stroke="#b8e4ff" stroke-width="2"/><rect x="18" y="26" width="12" height="12" rx="2" fill="#c5161d"/><rect x="34" y="28" width="12" height="12" rx="2" fill="#f4f1ea"/></svg>',
+      'crapless-craps': '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="34" rx="22" ry="16" fill="rgba(180,230,255,.18)" stroke="#e0b44a" stroke-width="2"/><rect x="20" y="27" width="11" height="11" rx="2" fill="#c5161d"/><rect x="34" y="27" width="11" height="11" rx="2" fill="#f4f1ea"/><circle cx="46" cy="18" r="6" fill="#f4f1ea" stroke="#1a1208"/><text x="46" y="21" text-anchor="middle" font-size="7" fill="#1a1208">ON</text></svg>',
+      'video-poker': '<svg viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="32" rx="4" fill="#0a1840" stroke="#e0b44a"/><rect x="16" y="22" width="10" height="16" rx="1" fill="#f7f1e4"/><rect x="28" y="22" width="10" height="16" rx="1" fill="#f7f1e4"/><rect x="40" y="22" width="10" height="16" rx="1" fill="#f7f1e4"/></svg>',
+      keno: '<svg viewBox="0 0 64 64"><rect x="12" y="14" width="40" height="36" rx="4" fill="#10183a" stroke="#e0b44a"/><circle cx="24" cy="28" r="4" fill="#e0b44a"/><circle cx="40" cy="28" r="4" fill="#2450a0"/><circle cx="24" cy="40" r="4" fill="#2450a0"/><circle cx="40" cy="40" r="4" fill="#e0b44a"/></svg>',
+      bingo: '<svg viewBox="0 0 64 64"><rect x="14" y="12" width="36" height="40" rx="3" fill="#0a2040" stroke="#e0b44a"/><text x="32" y="28" text-anchor="middle" font-size="8" fill="#ffe7a0">BINGO</text><circle cx="24" cy="40" r="4" fill="#e0b44a"/><circle cx="40" cy="40" r="4" fill="#e0b44a"/></svg>',
+      'big-six': '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#7a1824" stroke="#e0b44a" stroke-width="3"/><path d="M32 32 L32 12 A20 20 0 0 1 50 40 Z" fill="#e0b44a"/><circle cx="32" cy="32" r="5" fill="#fff6c8"/></svg>',
+      'casino-war': '<svg viewBox="0 0 64 64"><rect x="10" y="18" width="20" height="28" rx="2" fill="#f7f1e4"/><rect x="34" y="18" width="20" height="28" rx="2" fill="#f7f1e4"/><text x="20" y="36" text-anchor="middle" font-size="12" fill="#1a1208">K</text><text x="44" y="36" text-anchor="middle" font-size="12" fill="#b01018">A</text></svg>',
+      'three-card-poker': '<svg viewBox="0 0 64 64"><rect x="8" y="20" width="16" height="24" rx="2" fill="#f7f1e4"/><rect x="24" y="16" width="16" height="24" rx="2" fill="#fff"/><rect x="40" y="20" width="16" height="24" rx="2" fill="#f7f1e4"/></svg>'
+    };
+    return '<span class="emblem" aria-hidden="true">' + (art[id] || art.roulette) + '</span>';
+  }
   function renderLobby() {
     paintWallet();
     paintMute();
@@ -468,6 +490,7 @@
       var st = S.games[mod.id];
       if (!mod.available) {
         return '<div class="tile soon" data-game="' + mod.id + '" aria-disabled="true">'
+          + emblem(mod.id)
           + '<span class="name">' + mod.name + '</span>'
           + (mod.note ? '<span class="note">' + mod.note + '</span>' : '')
           + '<span class="flag">COMING SOON</span></div>';
@@ -475,6 +498,7 @@
       if (mod.practice) {
         return '<button type="button" class="tile live practice" data-game="' + mod.id + '">'
           + '<i class="bulbs"></i>'
+          + emblem(mod.id)
           + '<span class="name">' + mod.name + '</span>'
           + '<span class="note">' + (mod.note || '') + '</span>'
           + '<span class="bal">No wallet · no credits</span>'
@@ -484,6 +508,7 @@
       var flag = st && (st.round || st.handpay) ? 'ROUND IN PLAY' : 'OPEN';
       return '<button type="button" class="tile live" data-game="' + mod.id + '">'
         + '<i class="bulbs"></i>'
+        + emblem(mod.id)
         + '<span class="name">' + mod.name + '</span>'
         + '<span class="note">' + (mod.note || '') + '</span>'
         + '<span class="bal">' + bal + '</span>'
@@ -789,6 +814,21 @@
   }
 
   function runAct(act, el) {
+    if (act === 'result-ok') {
+      if (sheets.length) {
+        sheets.pop();
+        showSheet();
+      }
+      if (history.state && history.state.ve === 'lock') {
+        history.replaceState(seated ? { ve: 'game', id: seated } : { ve: 'lobby' }, '');
+      }
+      if (seated && S.games[seated]) S.games[seated].resultOpen = false;
+      if (ctrl) ctrl.render();
+      if (seated && S.games[seated] && S.games[seated].handpay && window.VEFloor) {
+        window.VEFloor.openHandpay(api, S.games[seated], function () { if (ctrl) ctrl.render(); });
+      }
+      return;
+    }
     if (ctrl && ctrl.handleAct(act, el)) return;
     var cents = el && el.dataset.cents ? +el.dataset.cents : 0;
     var id = el && el.dataset.id;
@@ -972,10 +1012,17 @@
       closeTop();
     });
     document.addEventListener('touchmove', function (e) {
-      var sc = e.target.closest && e.target.closest('.sheet, .log, input, #floor');
-      if (sc && sc.scrollHeight > sc.clientHeight + 4) return;
-      e.preventDefault();
-    }, { passive: false });
+      var node = e.target;
+      while (node && node !== document.documentElement) {
+        if (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1) {
+          var st = window.getComputedStyle(node);
+          var oy = st.overflowY;
+          var ox = st.overflowX;
+          if (oy === 'auto' || oy === 'scroll' || ox === 'auto' || ox === 'scroll') return;
+        }
+        node = node.parentElement;
+      }
+    }, { passive: true });
     document.addEventListener('selectstart', function (e) { if (!e.target.closest('input, textarea')) e.preventDefault(); });
     document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     window.addEventListener('popstate', function () {

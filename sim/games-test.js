@@ -298,6 +298,20 @@ eq('two ships sunk', D.score([2, 3, 0, 0]).mult, 3 + 10 + 51);
 eq('fleet cleared', D.score([2, 3, 3, 4]).mult, 564);
 ok('default fleet is legal', D.validFleet(D.defaultFleet()));
 ok('random fleet is legal', D.validFleet(D.dealFleet().fleet));
+ok('clamp keeps a battleship on the board', (function () {
+  var ship = D.clampShip({ id: 3, size: 4, r: 5, c: 5, horiz: true });
+  return ship.r === 5 && ship.c === 2 && D.placedFleet([
+    { id: 0, size: 2, r: 0, c: 0, horiz: true },
+    { id: 1, size: 3, r: 1, c: 0, horiz: true },
+    { id: 2, size: 3, r: 2, c: 0, horiz: true },
+    ship
+  ]);
+})());
+ok('overlap is detected and is not a legal start', (function () {
+  var fleet = D.defaultFleet();
+  fleet[1] = { id: 1, size: 3, r: 0, c: 0, horiz: true };
+  return D.placedFleet(fleet) && D.overlapKeys(fleet).length > 0 && !D.validFleet(fleet);
+})());
 ok('564× on a $5 bet is a hand pay', M.isHandPay(564 * 500));
 
 if (failed) {

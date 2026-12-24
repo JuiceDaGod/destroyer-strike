@@ -946,9 +946,9 @@
   var COSMIC_MAX = 500;
   function cosmicCrashPoint(rng) {
     rng = rng || Math.random;
-    var r = rng();
-    if (r < 0.03) return 1;
-    var raw = 0.97 / (1 - r);
+    var r = Math.min(0.999, rng());
+    if (r < 0.02) return 1;
+    var raw = 1.55 / (1 - r);
     var capped = Math.min(COSMIC_MAX, raw);
     return Math.max(1, Math.floor(capped * 100) / 100);
   }

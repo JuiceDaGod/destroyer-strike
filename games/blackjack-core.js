@@ -45,8 +45,19 @@
       if (!show) {
         stage += '<div class="hand-lab">PLAYER</div><div class="hand-row">' + F.cardHtml(null) + F.cardHtml(null) + '</div>';
       }
-      var panel = F.rackHtml(slot.chip)
-        + '<div class="hand-lab">BET ' + api.money(slot.pendingBet || 0) + ' · TABLE $5–$500</div>'
+      var wager = r ? r.wagered : (slot.pendingBet || 0);
+      var panel = '<div class="bet-spot bj-spot' + (wager ? ' on' : '') + '"><span class="spot-lab">PLAYER BET · TABLE $5–$500</span>' + F.betChip(wager) + '</div>';
+      if (r && r.phase === 'insurance') {
+        panel += '<div class="game-acts"><button type="button" class="btn gold" data-act="bj-ins">INSURANCE</button>'
+          + '<button type="button" class="btn" data-act="bj-noins">NO INSURANCE</button></div>';
+      }
+      html += F.splitPlay(stage, panel);
+      return html;
+    }
+
+    function actions() {
+      var r = slot.round;
+      return F.rackHtml(slot.chip)
         + '<div class="felt-acts">'
         + '<button type="button" class="btn" data-act="bj-clear"' + (r ? ' disabled' : '') + '>CLEAR</button>'
         + '<button type="button" class="btn" data-act="bj-rebet"' + (r ? ' disabled' : '') + '>REBET</button>'
@@ -57,12 +68,6 @@
         + '<button type="button" class="btn" data-act="bj-split"' + (!canSplit() ? ' disabled' : '') + '>SPLIT</button>'
         + '<button type="button" class="btn" data-act="bj-ins"' + (!(r && r.phase === 'insurance') ? ' disabled' : '') + '>INSURE</button>'
         + '</div>';
-      if (r && r.phase === 'insurance') {
-        panel += '<div class="game-acts"><button type="button" class="btn gold" data-act="bj-ins">INSURANCE</button>'
-          + '<button type="button" class="btn" data-act="bj-noins">NO INSURANCE</button></div>';
-      }
-      html += F.splitPlay(stage, panel);
-      return html;
     }
 
     function active() {
@@ -87,6 +92,7 @@
       if (!F.$('floorBody')) return;
       F.paintMeters(api, slot, slot.round ? slot.round.wagered : (slot.pendingBet || 0), slot.lastWin);
       F.$('floorBody').innerHTML = body();
+      F.setActions(actions());
       if (slot.handpay) setStatus('HAND PAY');
       else if (!slot.round) setStatus(slot.machine < 500 ? 'INSERT MONEY' : 'PLACE A BET');
       else if (slot.round.phase === 'insurance') setStatus('INSURANCE?');
@@ -114,12 +120,12 @@
           F.sndCard(api);
           api.save();
           render();
-          api.wait(280).then(step);
+          api.wait(F.pace(api, 'deal')).then(step);
           return;
         }
         settleRound();
       };
-      api.wait(240).then(step);
+      api.wait(F.pace(api, 'reveal')).then(step);
     }
 
     function settleRound() {
@@ -146,10 +152,19 @@
       slot.round = null;
       slot.lastBet = r.bet;
       busy = false;
-      var kind = F.settle(api, slot, payout, cfg.title + ' ' + api.money(payout));
-      render();
+      var wagered = r.wagered || r.bet;
+      var title;
+      if (payout > wagered) title = (r.hands.some(function (h) { return M.isBlackjack(h.cards) && !h.fromSplit; }) ? 'BLACKJACK! +' : 'YOU WIN! +') + api.money(payout);
+      else if (payout === wagered) title = 'PUSH — BET RETURNED';
+      else title = 'DEALER WINS';
+      F.finishRound(api, slot, {
+        payout: payout,
+        wagered: wagered,
+        title: title,
+        detail: (r.push22 ? 'PUSH 22 · ' : '') + r.message + ' · Dealer ' + dv.total + ' · ' + api.money(payout),
+        note: cfg.title + ' ' + api.money(payout)
+      }, render);
       setStatus((r.push22 ? 'PUSH 22 · ' : '') + r.message + ' · ' + api.money(payout));
-      if (kind === 'handpay') F.openHandpay(api, slot, render);
     }
 
     function afterDeal() {
@@ -219,7 +234,7 @@
           seq[i++]();
           F.sndCard(api);
           api.save(); render();
-          api.wait(220).then(tick);
+          api.wait(F.pace(api, 'deal')).then(tick);
           return;
         }
         busy = false;

@@ -1,8 +1,7 @@
 (function () {
   var M = window.CasinoMath;
   var F = window.VEFloor;
-  var REDS = { 1:1,3:1,5:1,7:1,9:1,12:1,14:1,16:1,18:1,19:1,21:1,23:1,25:1,27:1,30:1,32:1,34:1,36:1 };
-  var POCKETS = [0,28,9,26,30,11,7,20,32,17,5,22,34,15,3,24,36,13,1,'00',27,10,25,29,12,8,19,31,18,6,21,33,16,4,23,35,14,2,'BONUS'];
+  var UI = window.VERouletteUI;
 
   VE.register({
     id: 'double-spin-roulette',
@@ -23,58 +22,6 @@
       function total() { return (slot.bets || []).reduce(function (a, b) { return a + b.amount; }, 0); }
       function color(n) { return M.doubleSpinColor(n); }
 
-      function layout() {
-        var html = '<div class="rlay ds-lay">';
-        html += '<button type="button" class="z" data-act="ds-straight" data-n="0" style="background:#0a7a32">0</button>';
-        html += '<button type="button" class="z" data-act="ds-straight" data-n="00" style="background:#0a7a32">00</button>';
-        html += '<button type="button" class="bonus-spot' + (betAmt('bonus') ? ' on' : '') + '" data-act="ds-bonus">BONUS 11:1<br>' + api.money(betAmt('bonus')) + '</button>';
-        for (var n = 1; n <= 36; n++) {
-          if ((n - 1) % 3 === 0) html += '<span></span>';
-          html += '<button type="button" data-act="ds-straight" data-n="' + n + '" style="background:' + (REDS[n] ? '#b01018' : '#1a1a1a') + '">' + n + '</button>';
-        }
-        html += '</div>';
-        html += '<div class="game-acts">'
-          + '<button type="button" class="btn" data-act="ds-out" data-id="red">RED</button>'
-          + '<button type="button" class="btn" data-act="ds-out" data-id="black">BLACK</button>'
-          + '<button type="button" class="btn" data-act="ds-out" data-id="even">EVEN</button>'
-          + '<button type="button" class="btn" data-act="ds-out" data-id="odd">ODD</button>'
-          + '<button type="button" class="btn" data-act="ds-out" data-id="low">1–18</button>'
-          + '<button type="button" class="btn" data-act="ds-out" data-id="high">19–36</button>'
-          + '<button type="button" class="btn" data-act="ds-dozen" data-n="1">1st 12</button>'
-          + '<button type="button" class="btn" data-act="ds-dozen" data-n="2">2nd 12</button>'
-          + '<button type="button" class="btn" data-act="ds-dozen" data-n="3">3rd 12</button>'
-          + '<button type="button" class="btn" data-act="ds-col" data-n="1">COL 1</button>'
-          + '<button type="button" class="btn" data-act="ds-col" data-n="2">COL 2</button>'
-          + '<button type="button" class="btn" data-act="ds-col" data-n="3">COL 3</button>'
-          + '</div>';
-        html += '<div class="game-acts">'
-          + '<button type="button" class="btn' + (slot.mode === 'split' ? ' gold' : '') + '" data-act="ds-mode" data-id="split">SPLIT 17:1</button>'
-          + '<button type="button" class="btn' + (slot.mode === 'street' ? ' gold' : '') + '" data-act="ds-mode" data-id="street">STREET 11:1</button>'
-          + '<button type="button" class="btn' + (slot.mode === 'corner' ? ' gold' : '') + '" data-act="ds-mode" data-id="corner">CORNER 8:1</button>'
-          + '<button type="button" class="btn' + (slot.mode === 'six' ? ' gold' : '') + '" data-act="ds-mode" data-id="six">SIX LINE 5:1</button>'
-          + '</div>';
-        return html;
-      }
-      function betAmt(type) {
-        return (slot.bets || []).reduce(function (a, b) { return a + (b.type === type ? b.amount : 0); }, 0);
-      }
-
-      function wheelPaint(doubleRing) {
-        var step = 360 / POCKETS.length;
-        var parts = POCKETS.map(function (p, i) {
-          var col = p === 'BONUS' ? '#d4a017' : ((p === 0 || p === '00') ? '#0a7a32' : (REDS[p] ? '#b01018' : '#1a1a1a'));
-          var span = p === 'BONUS' ? step * 1.5 : step * (POCKETS.length - 0.5) / (POCKETS.length - 1);
-          return { col: col, span: span };
-        });
-        var used = 0;
-        var stops = parts.map(function (p) {
-          var a = used; used += p.span;
-          return p.col + ' ' + a + 'deg ' + used + 'deg';
-        });
-        if (used < 360) stops.push('#1a1a1a ' + used + 'deg 360deg');
-        return 'conic-gradient(' + stops.join(',') + ')';
-      }
-
       function stageHtml() {
         var phase = slot.round && slot.round.phase;
         var html = '<div class="cosmic-stage">';
@@ -87,10 +34,20 @@
         }
         html += '<i class="dropball" id="dsBall" hidden></i></div>';
         if (phase === 'bonus' || phase === 'bonus-land') {
-          html += '<div class="vwheel-scene dual"><div class="vwheel outer spinning" id="dsOuter" style="background:' + wheelPaint(true) + '"></div>'
-            + '<div class="vwheel inner spinning" id="dsInner" style="background:' + wheelPaint(true) + '"><b class="vhub">2X</b></div><i class="vpointer"></i></div>';
+          html += UI.verticalWheel({
+            dual: true,
+            pockets: UI.DOUBLE,
+            spinning: true,
+            win: slot.round && slot.round.inner != null ? (slot.round.inner + ' / ' + slot.round.outer) : 'BONUS'
+          });
         } else {
-          html += '<div class="vwheel-scene"><div class="vwheel' + (phase === 'drop' || phase === 'land' ? ' spinning' : '') + '" id="dsWheel" style="background:' + wheelPaint() + '"><b class="vhub">VE</b></div><i class="vpointer"></i></div>';
+          html += UI.verticalWheel({
+            id: 'dsWheel',
+            pockets: UI.DOUBLE,
+            spinning: phase === 'drop' || phase === 'land',
+            win: slot.lastPocket != null && !slot.round ? slot.lastPocket : '',
+            hub: 'VE'
+          });
         }
         html += '</div>';
         return html;
@@ -99,25 +56,37 @@
       function body() {
         var html = '<div class="floor-status" id="floorStatus"></div>';
         html += '<div class="rules-strip">American wheel plus a wide yellow BONUS pocket. BONUS pays 11:1 and awards a free double spin on two rings.</div>';
-        var panel = F.rackHtml(slot.chip) + layout()
+        var panel = UI.feltHtml({
+          bets: slot.round ? (slot.lastBets || slot.bets) : slot.bets,
+          european: false,
+          bonus: true,
+          prefix: 'ds',
+          modes: true,
+          mode: slot.mode
+        }) + '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Bonus pocket is 50% wider · Double hit pays double</div>';
+        html += F.splitPlay(stageHtml(), panel);
+        return html;
+      }
+
+      function actions() {
+        var html = F.rackHtml(slot.chip)
           + '<div class="felt-acts">'
-          + '<button type="button" class="btn" data-act="ds-repeat">REPEAT</button>'
-          + '<button type="button" class="btn" data-act="ds-double">2X</button>'
           + '<button type="button" class="btn" data-act="ds-undo">UNDO</button>'
           + '<button type="button" class="btn" data-act="ds-clear">CLEAR</button>'
+          + '<button type="button" class="btn" data-act="ds-repeat">REPEAT</button>'
+          + '<button type="button" class="btn" data-act="ds-double">2X</button>'
           + '</div>';
-        if (!slot.round) panel += '<button type="button" class="pushroll" data-act="ds-drop">DROP BALL</button>';
-        else if (slot.round.phase === 'bonus') panel += '<button type="button" class="pushroll" data-act="ds-bonus-drop">DOUBLE SPIN</button>';
-        panel += '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Bonus pocket is 50% wider · Double hit pays double</div>';
-        html += F.splitPlay(stageHtml(), panel);
+        if (!slot.round) html += '<button type="button" class="pushroll" data-act="ds-drop">DROP BALL</button>';
+        else if (slot.round.phase === 'bonus') html += '<button type="button" class="pushroll" data-act="ds-bonus-drop">DOUBLE SPIN</button>';
         return html;
       }
 
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, slot.round ? slot.round.wagered : total(), slot.lastWin);
-        F.$('floorBody').className = 'floor-body felt-red';
+        F.$('floorBody').className = 'floor-body gilded';
         F.$('floorBody').innerHTML = body();
+        F.setActions(actions());
         var st = F.$('floorStatus');
         var phase = slot.round && slot.round.phase;
         if (st) {
@@ -180,7 +149,7 @@
         var ball = F.$('dsBall');
         if (ball) ball.hidden = false;
         F.sndWheel(api);
-        api.wait(api.FAST ? 20 : 900).then(function () {
+        api.wait(F.pace(api, 'drop')).then(function () {
           if (!slot.round) { busy = false; return; }
           afterFirst(pocket);
         });
@@ -213,7 +182,7 @@
         slot.round.outer = outer;
         api.save(); render();
         F.sndWheel(api);
-        api.wait(api.FAST ? 20 : 1000).then(function () {
+        api.wait(F.pace(api, 'wheel')).then(function () {
           if (!slot.round) { busy = false; return; }
           var rest = (slot.lastBets || []).filter(function (b) { return b.type !== 'bonus'; });
           var bonusBets = (slot.lastBets || []).filter(function (b) { return b.type === 'bonus'; });
@@ -225,14 +194,21 @@
       }
 
       function finishRound(payout, note) {
+        var wagered = slot.round ? slot.round.wagered : 0;
+        slot.lastPocket = (slot.round && (slot.round.pocket || slot.round.inner)) || slot.lastPocket;
         slot.bets = [];
         slot.round = null;
         busy = false;
-        var kind = F.settle(api, slot, payout, note);
-        render();
+        var title = payout > wagered ? 'YOU WIN! +' + api.money(payout) : (payout > 0 ? note + ' — ' + api.money(payout) : note + ' — HOUSE WINS');
+        F.finishRound(api, slot, {
+          payout: payout,
+          wagered: wagered,
+          title: title,
+          detail: note + ' · paid ' + api.money(payout),
+          note: note
+        }, render);
         var st = F.$('floorStatus');
         if (st) st.textContent = note + ' · ' + api.money(payout);
-        if (kind === 'handpay') F.openHandpay(api, slot, render);
       }
 
       function prepareCashOut() {

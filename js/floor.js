@@ -21,6 +21,7 @@
       + '</header>'
       + '<button id="wallet" type="button" data-act="wallet"></button>'
       + '<div class="floor-body" id="floorBody"></div>'
+      + '<div class="action-bar" id="actionBar"></div>'
       + '<div class="meters">'
       + '<div><span>CREDITS</span><b id="mCred">$0.00</b><small id="mCredDol">on machine</small></div>'
       + '<div><span>BET</span><b id="mBet">$0.00</b><small id="mBetDol">this round</small></div>'
@@ -33,11 +34,64 @@
       + '</div></div>';
   }
 
+  function setActions(html) {
+    var bar = $('actionBar');
+    if (bar) bar.innerHTML = html || '';
+  }
+
+  function moneyLabel(cents) {
+    cents = Math.round(num(cents));
+    if (cents <= 0) return '';
+    if (cents % 100 === 0) return '$' + (cents / 100);
+    return '$' + (cents / 100).toFixed(2);
+  }
+  function chipClass(cents) {
+    if (cents >= 50000) return 'c50000';
+    if (cents >= 10000) return 'c10000';
+    if (cents >= 2500) return 'c2500';
+    if (cents >= 500) return 'c500';
+    return 'c100';
+  }
+  function betChip(cents) {
+    if (!cents) return '';
+    return '<i class="bet-chip ' + chipClass(cents) + '" data-chip="' + cents + '">' + moneyLabel(cents) + '</i>';
+  }
+  function spotBtn(act, id, label, amt, extraClass) {
+    return '<button type="button" class="bet-spot' + (amt ? ' on' : '') + (extraClass ? ' ' + extraClass : '') + '" data-act="' + act + '" data-id="' + id + '">'
+      + '<span class="spot-lab">' + label + '</span>' + betChip(amt) + '</button>';
+  }
+
   function cardHtml(c, extra) {
-    if (!c) return '<div class="pcard back" aria-hidden="true"></div>';
+    if (!c) return '<div class="pcard back" aria-hidden="true"><i class="pc-crest"></i></div>';
     var M = window.CasinoMath;
     var red = M.isRed(c) ? ' red' : '';
-    return '<div class="pcard' + red + (extra ? ' ' + extra : '') + '"><b>' + M.rankLabel(c) + '</b><i>' + M.suitLabel(c) + '</i></div>';
+    var rank = M.rankLabel(c);
+    var suit = M.suitLabel(c);
+    return '<div class="pcard' + red + (extra ? ' ' + extra : '') + '">'
+      + '<span class="pc-corner tl"><b>' + rank + '</b><i>' + suit + '</i></span>'
+      + '<span class="pc-pip">' + suit + '</span>'
+      + '<span class="pc-corner br"><b>' + rank + '</b><i>' + suit + '</i></span>'
+      + '</div>';
+  }
+
+  function dieHtml(n, extra) {
+    var face = n == null || n === '?' ? '?' : String(n);
+    var pips = '';
+    var map = {
+      1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9]
+    };
+    if (map[n]) {
+      pips = '<span class="pips" aria-hidden="true">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (i) {
+        return '<i class="' + (map[n].indexOf(i) !== -1 ? 'on' : '') + '"></i>';
+      }).join('') + '</span>';
+    }
+    return '<span class="die-face' + (extra ? ' ' + extra : '') + '">' + pips + '<b>' + face + '</b></span>';
+  }
+
+  function paintDie(el, n) {
+    if (!el) return;
+    el.innerHTML = dieHtml(n);
+    el.setAttribute('data-face', n == null ? '?' : String(n));
   }
 
   function chipHtml(cents, selected) {
@@ -47,7 +101,7 @@
     if (cents === 2500) label = '$25';
     if (cents === 10000) label = '$100';
     if (cents === 50000) label = '$500';
-    return '<button type="button" class="chip c' + cents + (selected ? ' on' : '') + '" data-act="chip" data-cents="' + cents + '">' + label + '</button>';
+    return '<button type="button" class="chip c' + cents + (selected ? ' on' : '') + '" data-act="chip" data-cents="' + cents + '"><span>' + label + '</span></button>';
   }
 
   function rackHtml(selected) {
@@ -129,6 +183,58 @@
     if (render) render();
   }
 
+  function pace(api, kind) {
+    if (api.FAST) return 12;
+    if (kind === 'deal') return 420;
+    if (kind === 'wheel') return 2200;
+    if (kind === 'drop') return 2000;
+    if (kind === 'dice') return 1200;
+    if (kind === 'keno') return 140;
+    if (kind === 'bingo') return 90;
+    if (kind === 'reveal') return 480;
+    return 400;
+  }
+
+  function announce(api, slot, info, render) {
+    info = info || {};
+    slot.resultOpen = true;
+    var title = info.title || 'ROUND OVER';
+    var detail = info.detail || '';
+    var kind = info.tone || (info.payout > (info.wagered || 0) ? 'win' : (info.payout === (info.wagered || 0) && info.wagered ? 'push' : 'lose'));
+    api.openSheet(
+      '<div class="result-card ' + kind + '" id="resultCard">'
+      + '<div class="result-kicker">ROUND RESULT</div>'
+      + '<h2 id="resultTitle">' + title + '</h2>'
+      + (detail ? '<p id="resultDetail">' + detail + '</p>' : '')
+      + '<div class="acts"><button type="button" class="btn gold" data-act="result-ok" id="resultOk">CONTINUE</button></div>'
+      + '</div>',
+      { lock: true, kind: 'result' }
+    );
+    if (render) render();
+  }
+
+  function finishRound(api, slot, opts, render) {
+    opts = opts || {};
+    var payout = Math.max(0, Math.round(num(opts.payout)));
+    var wagered = Math.max(0, Math.round(num(opts.wagered)));
+    var kind = settle(api, slot, payout, opts.note || opts.detail || '');
+    var title = opts.title;
+    if (!title) {
+      if (payout > wagered) title = 'YOU WIN! +' + api.money(payout);
+      else if (wagered && payout === wagered) title = 'PUSH — BET RETURNED';
+      else if (payout > 0) title = 'YOU WIN! +' + api.money(payout);
+      else title = 'HOUSE WINS';
+    }
+    announce(api, slot, {
+      title: title,
+      detail: opts.detail || '',
+      payout: payout,
+      wagered: wagered,
+      tone: opts.tone
+    }, render);
+    return kind;
+  }
+
   function settle(api, slot, payout, note) {
     payout = Math.max(0, Math.round(num(payout)));
     api.noteRound(payout);
@@ -174,8 +280,13 @@
     CHIPS: CHIPS,
     $: $,
     chrome: chrome,
+    setActions: setActions,
+    betChip: betChip,
+    spotBtn: spotBtn,
     splitPlay: splitPlay,
     cardHtml: cardHtml,
+    dieHtml: dieHtml,
+    paintDie: paintDie,
     rackHtml: rackHtml,
     paintMeters: paintMeters,
     sndCard: sndCard,
@@ -186,6 +297,9 @@
     openHandpay: openHandpay,
     payHand: payHand,
     settle: settle,
+    announce: announce,
+    finishRound: finishRound,
+    pace: pace,
     takeBet: takeBet,
     freshBase: freshBase,
     normalizeBase: normalizeBase

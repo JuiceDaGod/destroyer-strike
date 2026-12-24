@@ -23,9 +23,16 @@
         html += '<div class="rules-strip">Higher card wins 1:1 · Tie: Go to War or Surrender half · Tie bet 10:1 · Second tie pays 2× war</div>';
         html += '<div class="hand-lab">DEALER</div><div class="hand-row">' + F.cardHtml(r && r.dealer, 'lg') + (r && r.warD ? F.cardHtml(r.warD, 'lg') : '') + '</div>';
         html += '<div class="hand-lab">PLAYER</div><div class="hand-row">' + F.cardHtml(r && r.player, 'lg') + (r && r.warP ? F.cardHtml(r.warP, 'lg') : '') + '</div>';
-        html += F.rackHtml(slot.chip);
-        html += '<div class="hand-lab">ANTE ' + api.money(slot.ante || 0) + ' · TIE ' + api.money(slot.tieBet || 0) + '</div>';
-        html += '<div class="felt-acts">'
+        html += '<div class="game-acts">'
+          + F.spotBtn('w-ante', 'ante', 'ANTE', slot.ante || 0, 'war-spot')
+          + F.spotBtn('w-tie', 'tie', 'TIE 10:1', slot.tieBet || 0, 'war-spot')
+          + '</div>';
+        return html;
+      }
+      function actions() {
+        var r = slot.round;
+        var html = F.rackHtml(slot.chip)
+          + '<div class="felt-acts">'
           + '<button type="button" class="btn" data-act="w-ante">ANTE</button>'
           + '<button type="button" class="btn" data-act="w-tie">TIE BET</button>'
           + '<button type="button" class="btn" data-act="w-clear">CLEAR</button>'
@@ -42,17 +49,24 @@
         F.paintMeters(api, slot, (slot.ante || 0) + (slot.tieBet || 0), slot.lastWin);
         F.$('floorBody').className = 'floor-body';
         F.$('floorBody').innerHTML = body();
+        F.setActions(actions());
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round && slot.round.phase === 'war' ? 'WAR OR SURRENDER' : 'PLACE ANTE';
       }
       function finish(payout, note) {
         slot.round = null;
         busy = false;
-        var kind = F.settle(api, slot, payout, note);
-        render();
+        var wagered = (slot.ante || 0) + (slot.tieBet || 0);
+        var title = payout > wagered ? 'YOU WIN! +' + api.money(payout) : (payout === wagered && wagered ? 'PUSH — BET RETURNED' : (payout > 0 ? note : 'HOUSE WINS'));
+        F.finishRound(api, slot, {
+          payout: payout,
+          wagered: wagered,
+          title: title,
+          detail: note + ' · ' + api.money(payout),
+          note: note
+        }, render);
         var st = F.$('floorStatus');
         if (st) st.textContent = note + ' · ' + api.money(payout);
-        if (kind === 'handpay') F.openHandpay(api, slot, render);
       }
       function prepareCashOut() {
         var r = slot.round;
@@ -78,7 +92,7 @@
         slot.round = { player: player, dealer: dealer, ante: ante, tie: slot.tieBet || 0, phase: first.needWar ? 'war' : 'done', firstPay: first.payout };
         api.save(); render();
         if (!first.needWar) {
-          api.wait(300).then(function () { finish(first.payout, first.lines.join(' · ')); });
+          api.wait(F.pace(api, 'reveal')).then(function () { finish(first.payout, first.lines.join(' · ')); });
         } else busy = false;
       }
       function goWar() {
