@@ -53,28 +53,27 @@
 .hand-row{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;min-height:64px}
 .hand-lab{font-size:11px;letter-spacing:.1em;color:#ffe7a0;text-align:center;font-weight:800}
 .chip-rack{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
-.chip{width:44px;height:44px;border-radius:50%;border:0;font-size:11px;font-weight:900;color:#fff;position:relative;background:
-  radial-gradient(circle at 50% 50%,rgba(255,255,255,.18) 0 28%,transparent 29%),
-  repeating-conic-gradient(#fff 0 12deg,transparent 12deg 30deg),
-  #1d4a8a;
-  box-shadow:0 4px 0 #0a1830,0 7px 10px rgba(0,0,0,.35),inset 0 0 0 3px rgba(255,255,255,.28),inset 0 0 0 8px rgba(0,0,0,.12)}
-.chip span{position:relative;z-index:1;display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.28),transparent 42%)}
-.chip.c100{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.18) 0 28%,transparent 29%),repeating-conic-gradient(#fff 0 12deg,transparent 12deg 30deg),#2f9a4a}
-.chip.c500{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.18) 0 28%,transparent 29%),repeating-conic-gradient(#fff 0 12deg,transparent 12deg 30deg),#b01018}
-.chip.c2500{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.18) 0 28%,transparent 29%),repeating-conic-gradient(#fff 0 12deg,transparent 12deg 30deg),#1d4a8a}
-.chip.c10000{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.18) 0 28%,transparent 29%),repeating-conic-gradient(#fff 0 12deg,transparent 12deg 30deg),#1a1a1a}
-.chip.c50000{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.18) 0 28%,transparent 29%),repeating-conic-gradient(#fff 0 12deg,transparent 12deg 30deg),#6a2a8a}
+.chip{--chip:#1d4a8a;width:44px;height:44px;border-radius:50%;border:0;font-size:11px;font-weight:900;color:#fff;position:relative;display:grid;place-items:center;background:
+  repeating-conic-gradient(#f7f1e4 0 11deg,var(--chip) 11deg 30deg);
+  box-shadow:0 4px 0 #0a1830,0 7px 10px rgba(0,0,0,.35),inset 0 0 0 2px rgba(255,255,255,.35)}
+.chip span{position:relative;z-index:1;display:grid;place-items:center;width:68%;height:68%;border-radius:50%;background:var(--chip);border:1.5px dashed rgba(255,255,255,.82);box-shadow:inset 0 0 0 2px rgba(0,0,0,.18),0 0 0 1px rgba(255,255,255,.2);letter-spacing:-.02em;text-shadow:0 1px 0 rgba(0,0,0,.45)}
+.chip.c100{--chip:#1f8a3c}
+.chip.c500{--chip:#b01018}
+.chip.c2500{--chip:#1d4a8a}
+.chip.c10000{--chip:#1a1a1a}
+.chip.c50000{--chip:#6a2a8a}
+.chip.c10000 span,.chip.c50000 span{font-size:9px}
 .chip.on{outline:3px solid #ffe7a0;transform:translateY(-3px);box-shadow:0 6px 0 #0a1830,0 0 14px rgba(255,220,120,.7)}
-.bet-chip{position:absolute;right:1px;bottom:1px;min-width:24px;height:24px;padding:0 3px;border-radius:50%;display:grid;place-items:center;font:900 8px/1 ui-sans-serif,system-ui,sans-serif;color:#fff;border:0;background:
-  radial-gradient(circle at 50% 50%,rgba(255,255,255,.2) 0 26%,transparent 27%),
-  repeating-conic-gradient(#fff 0 14deg,transparent 14deg 32deg),
-  #b01018;
-  box-shadow:0 2px 0 #000,0 0 8px rgba(255,230,140,.45);z-index:2;pointer-events:none}
-.bet-chip.c100{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.2) 0 26%,transparent 27%),repeating-conic-gradient(#fff 0 14deg,transparent 14deg 32deg),#2f9a4a}
-.bet-chip.c500{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.2) 0 26%,transparent 27%),repeating-conic-gradient(#fff 0 14deg,transparent 14deg 32deg),#b01018}
-.bet-chip.c2500{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.2) 0 26%,transparent 27%),repeating-conic-gradient(#fff 0 14deg,transparent 14deg 32deg),#1d4a8a}
-.bet-chip.c10000{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.2) 0 26%,transparent 27%),repeating-conic-gradient(#fff 0 14deg,transparent 14deg 32deg),#1a1a1a}
-.bet-chip.c50000{background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.2) 0 26%,transparent 27%),repeating-conic-gradient(#fff 0 14deg,transparent 14deg 32deg),#6a2a8a}
+.bet-chip{--chip:#b01018;position:absolute;right:1px;bottom:1px;min-width:24px;height:24px;padding:0;border-radius:50%;display:grid;place-items:center;font:900 8px/1 ui-sans-serif,system-ui,sans-serif;color:#fff;border:0;background:
+  radial-gradient(circle at 50% 50%,var(--chip) 0 58%,transparent 59%),
+  repeating-conic-gradient(#f7f1e4 0 14deg,var(--chip) 14deg 32deg);
+  box-shadow:0 2px 0 #000,0 0 8px rgba(255,230,140,.45);z-index:2;pointer-events:none;text-shadow:0 1px 0 rgba(0,0,0,.55)}
+.bet-chip::before{content:"";position:absolute;inset:5px;border-radius:50%;border:1px dashed rgba(255,255,255,.8);pointer-events:none}
+.bet-chip.c100{--chip:#1f8a3c}
+.bet-chip.c500{--chip:#b01018}
+.bet-chip.c2500{--chip:#1d4a8a}
+.bet-chip.c10000{--chip:#1a1a1a}
+.bet-chip.c50000{--chip:#6a2a8a}
 .felt-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .felt-acts .btn,.game-acts .btn{min-height:40px;font-size:12px}
 .game-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
@@ -257,7 +256,7 @@
 [data-act$="-deal"],[data-act$="-spin"],[data-act$="-play"],[data-act="cc-launch"],[data-act="ds-drop"],[data-act="six-spin"]{background:linear-gradient(180deg,#4ad06a,#1a8a38 55%,#0e5a28);color:#fff;box-shadow:0 3px 0 #083818,0 0 12px rgba(60,200,90,.45),inset 0 1px 0 rgba(255,255,255,.35)}
 [data-act$="-clear"],[data-act$="-undo"]{background:linear-gradient(180deg,#5a5a62,#2a2a30);color:#f0f0f4;box-shadow:0 3px 0 #121216,inset 0 1px 0 rgba(255,255,255,.2)}
 [data-act="cc-lock"]{background:linear-gradient(180deg,#ffe7a0,#e0a020 50%,#8a6410);color:#1a1004;box-shadow:0 3px 0 #4a3008,0 0 14px rgba(255,210,80,.7)}
-@media(max-width:360px){.pcard{width:38px;height:54px}.chip{width:38px;height:38px}.rfelt button{min-height:24px;font-size:10px}}
+@media(max-width:360px){.pcard{width:38px;height:54px}.chip{width:38px;height:38px}.chip span{font-size:10px}.chip.c10000 span,.chip.c50000 span{font-size:8px}.rfelt button{min-height:24px;font-size:10px}}
 @media (min-width:768px){
   .split-play{display:grid;grid-template-columns:minmax(260px,.92fr) minmax(300px,1.08fr);gap:12px;align-items:start}
   .play-stage{padding:8px;border-radius:12px;background:rgba(0,0,0,.18);box-shadow:inset 0 0 0 1px rgba(224,180,74,.28)}
