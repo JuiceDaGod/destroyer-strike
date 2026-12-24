@@ -98,6 +98,7 @@
           + '<button type="button" class="btn" data-act="cc-clear">CLEAR</button>'
           + '<button type="button" class="btn" data-act="cc-repeat">REPEAT</button>'
           + '<button type="button" class="btn" data-act="cc-double">2X</button>'
+          + '<button type="button" class="btn" data-act="cc-max">MAX BET</button>'
           + '</div>';
         if (!slot.round) html += '<button type="button" class="pushroll" data-act="cc-launch">LAUNCH ROCKET</button>';
         else if (phase === 'rocket') html += '<button type="button" class="pushroll lock" data-act="cc-lock" id="ccLockBtn">LOCK ' + fmtMult(slot.round.liveMult || slot.round.startMult || 40) + '</button>';
@@ -397,6 +398,24 @@
           if (act === 'cc-clear') { if (!slot.round) { slot.bets = []; slot.undo = []; api.save(); render(); } return true; }
           if (act === 'cc-undo') { if (!slot.round && slot.undo && slot.undo.length) slot.bets = slot.undo.pop(); api.save(); render(); return true; }
           if (act === 'cc-double') { if (!slot.round) { slot.bets = doubleLayout(); api.save(); render(); } return true; }
+          if (act === 'cc-max') {
+            if (!slot.round) {
+              if (!(slot.bets && slot.bets.length)) addBet({ type: 'red', amount: Math.min(F.SPOT_MAX, slot.machine) });
+              else {
+                var next = [];
+                var table = 0;
+                slot.bets.forEach(function (b) {
+                  var room = Math.min(F.SPOT_MAX, Math.max(0, slot.machine - table), Math.max(0, F.TABLE_MAX - table));
+                  var amt = Math.max(b.amount, room);
+                  amt = F.clampAdd(amt, slot.machine - table, F.SPOT_MAX, 0, F.TABLE_MAX, table);
+                  if (amt) { next.push(Object.assign({}, b, { amount: amt })); table += amt; }
+                });
+                slot.bets = next;
+                api.save(); render();
+              }
+            }
+            return true;
+          }
           if (act === 'cc-repeat') { if (!slot.round) { slot.bets = clampLayout(slot.lastBets || []); api.save(); render(); } return true; }
           if (act === 'cc-launch') { launch(); return true; }
           if (act === 'cc-lock') { lockAt(currentMult()); return true; }

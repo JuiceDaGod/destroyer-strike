@@ -26,12 +26,58 @@
       function total() {
         return SPOTS.reduce(function (a, s) { return a + (slot.bets[s.id] || 0); }, 0);
       }
+      function stopLabel(v) {
+        if (v === 'joker') return 'JOKER';
+        if (v === 'logo') return 'STAR';
+        return '$' + v;
+      }
+      function stopFill(v) {
+        if (v === 1) return '#1f9a42';
+        if (v === 2) return '#1d5aaa';
+        if (v === 5) return '#c42838';
+        if (v === 10) return '#7a2aaa';
+        if (v === 20) return '#e0a020';
+        if (v === 'joker') return '#1a1208';
+        return '#f0d060';
+      }
+      function wheelHtml() {
+        var stops = M.BIG_SIX;
+        var n = stops.length;
+        var slice = 360 / n;
+        var rot = slot.wheelRot || 0;
+        var html = '<div class="six-scene">';
+        html += '<div class="six-flapper" aria-hidden="true"></div>';
+        html += '<div class="sixwheel' + (slot.round ? ' spinning' : '') + '" id="sixwheel" data-stops="' + n + '" style="transform:rotate(' + rot + 'deg)">';
+        html += '<svg class="six-svg" viewBox="0 0 200 200" aria-hidden="true">';
+        html += '<circle cx="100" cy="100" r="98" fill="#3a2410"/>';
+        for (var i = 0; i < n; i++) {
+          var a0 = (i * slice - 90) * Math.PI / 180;
+          var a1 = ((i + 1) * slice - 90) * Math.PI / 180;
+          var x0 = 100 + Math.cos(a0) * 90;
+          var y0 = 100 + Math.sin(a0) * 90;
+          var x1 = 100 + Math.cos(a1) * 90;
+          var y1 = 100 + Math.sin(a1) * 90;
+          html += '<path d="M100 100 L' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A90 90 0 0 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' Z" fill="' + stopFill(stops[i]) + '" stroke="#ffe7a0" stroke-width="0.6"/>';
+          var mid = ((i + 0.5) * slice - 90) * Math.PI / 180;
+          var tx = 100 + Math.cos(mid) * 68;
+          var ty = 100 + Math.sin(mid) * 68;
+          var ink = (stops[i] === 20 || stops[i] === 'logo') ? '#1a1004' : '#fffef8';
+          html += '<text x="' + tx.toFixed(2) + '" y="' + ty.toFixed(2) + '" fill="' + ink + '" font-size="7" font-weight="900" text-anchor="middle" dominant-baseline="middle" transform="rotate(' + ((i + 0.5) * slice) + ' ' + tx.toFixed(2) + ' ' + ty.toFixed(2) + ')">' + stopLabel(stops[i]) + '</text>';
+          var px = 100 + Math.cos(a0) * 94;
+          var py = 100 + Math.sin(a0) * 94;
+          html += '<circle cx="' + px.toFixed(2) + '" cy="' + py.toFixed(2) + '" r="2.1" fill="#e8c56a" stroke="#8a6410" stroke-width="0.6"/>';
+        }
+        html += '<circle cx="100" cy="100" r="28" fill="#1a0c10" stroke="#e0b44a" stroke-width="3"/>';
+        html += '<text x="100" y="104" text-anchor="middle" font-size="11" font-weight="900" fill="#ffe7a0">BIG 6</text>';
+        html += '</svg></div></div>';
+        return html;
+      }
       function body() {
         var html = '<div class="floor-status" id="floorStatus"></div>';
         html += '<div class="rules-strip">54 stops · $1×24 · $2×15 · $5×7 · $10×4 · $20×2 · Joker · Vegas Star</div>';
-        html += '<div class="sixwheel" id="sixwheel"></div>';
+        html += wheelHtml();
         html += '<div class="hand-lab" id="sixLand">' + (slot.lastLand != null ? String(M.BIG_SIX[slot.lastLand]).toUpperCase() : 'SPIN THE WHEEL') + '</div>';
-        html += '<div class="game-acts">' + SPOTS.map(function (s) {
+        html += '<div class="game-acts six-spots">' + SPOTS.map(function (s) {
           return F.spotBtn('six-spot', s.id, s.label, slot.bets[s.id] || 0);
         }).join('') + '</div>';
         return html;
@@ -74,6 +120,9 @@
         busy = true;
         slot.lastBets = Object.assign({}, slot.bets);
         var index = M.spinBigSix();
+        var slice = 360 / M.BIG_SIX.length;
+        var turns = api.FAST ? 1 : 5;
+        slot.wheelRot = (slot.wheelRot || 0) + turns * 360 + (360 - (index + 0.5) * slice) - ((slot.wheelRot || 0) % 360);
         slot.round = { index: index, wagered: wager };
         api.save(); render();
         var ticks = api.FAST ? 2 : 16;

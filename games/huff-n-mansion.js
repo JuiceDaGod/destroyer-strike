@@ -2,8 +2,8 @@
   var S = window.SlotMath;
   var M = window.CasinoMath;
   var F = window.VEFloor;
+  var ART = window.VESlotArt;
   var DENOMS = [1, 5, 25, 100, 500];
-  var LABEL = { pig: 'PIG', tool: 'TOOL', plan: 'PLAN', wolf: 'WOLF', hat: 'HAT', saw: 'SAW', straw: 'STRAW', stick: 'STICK', brick: 'BRICK' };
 
   VE.register({
     id: 'huff-n-mansion',
@@ -25,7 +25,7 @@
       var busy = false;
       function canLeave() { return !slot.round && !slot.handpay && !busy; }
       function betCents() { return slot.denom * slot.creditsBet; }
-      function cell(sym) { return '<div class="slot-cell s-' + sym + '">' + (LABEL[sym] || sym) + '</div>'; }
+      function cell(sym) { return '<div class="slot-cell s-' + sym + '">' + ART.symbol(sym) + '</div>'; }
       function gridHtml(grid) {
         grid = grid || slot.grid;
         if (!grid || !grid.length) {
@@ -47,15 +47,17 @@
           }).join('') + '</div>';
         }
         html += '<div class="rules-strip">6+ Hard Hats or 3 Buzz Saws start the Mansion Free Spins. Wolf is wild. 243 ways.</div>';
-        html += '<div class="game-acts"><button type="button" class="btn" data-act="slot-den">' + api.money(slot.denom) + '</button>'
-          + '<button type="button" class="btn" data-act="slot-bet">BET ' + slot.creditsBet + '</button></div>';
-        html += '<div class="bet-spot on"><span class="spot-lab">WAGER</span>' + F.betChip(betCents()) + '</div>';
         return html;
       }
       function actions() {
         var r = slot.round;
         var label = r && r.kind === 'free' ? 'FREE SPIN' : r && r.kind === 'blow' ? 'BLOW DOWN' : 'SPIN';
-        return '<div class="felt-acts"><button type="button" class="btn gold" data-act="slot-spin">' + label + '</button></div>';
+        return '<div class="slot-ctrl">'
+          + '<button type="button" class="btn" data-act="slot-den">' + api.money(slot.denom) + '</button>'
+          + '<button type="button" class="btn" data-act="slot-bet">BET ' + slot.creditsBet + '</button>'
+          + '<button type="button" class="btn" data-act="slot-max">MAX BET</button>'
+          + '<button type="button" class="btn gold slot-spin" data-act="slot-spin">' + label + '</button>'
+          + '</div>';
       }
       function render() {
         if (!F.$('floorBody')) return;
@@ -132,6 +134,11 @@
             if (slot.round) return true;
             slot.creditsBet = slot.creditsBet >= 50 ? 1 : slot.creditsBet + 1;
             slot.creditsBet = M.clampStep(slot.creditsBet, 50, slot.denom, slot.machine) || 1;
+            api.save(); render(); return true;
+          }
+          if (act === 'slot-max') {
+            if (slot.round) return true;
+            slot.creditsBet = M.clampStep(50, 50, slot.denom, slot.machine) || 1;
             api.save(); render(); return true;
           }
           if (act === 'help') {

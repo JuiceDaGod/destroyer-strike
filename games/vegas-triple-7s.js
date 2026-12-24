@@ -2,8 +2,8 @@
   var S = window.SlotMath;
   var M = window.CasinoMath;
   var F = window.VEFloor;
+  var ART = window.VESlotArt;
   var DENOMS = [1, 5, 25, 100, 500];
-  var LABEL = { cherry: 'CHERRY', bar: 'BAR', bar2: 'BAR BAR', bar3: 'BAR×3', seven: '7', wild2: '2× WILD', wild3: '3× WILD', wheel: 'WHEEL', blank: '—' };
 
   VE.register({
     id: 'vegas-triple-7s',
@@ -27,15 +27,17 @@
       function betCents() { return slot.denom * slot.creditsBet; }
       function body() {
         var html = '<div class="floor-status" id="floorStatus"></div>';
-        html += '<div class="stepper">' + slot.reels.map(function (s) { return '<div class="reel">' + (LABEL[s] || s) + '</div>'; }).join('') + '</div>';
+        html += '<div class="stepper">' + slot.reels.map(function (s) { return '<div class="reel">' + ART.symbol(s) + '</div>'; }).join('') + '</div>';
         html += '<div class="rules-strip">Cherries pay 1 / 4 / 10. Bars and 7s pay left to right. Double and Triple wilds multiply. Wheel on reel 3 spins the bonus wheel.</div>';
-        html += '<div class="game-acts"><button type="button" class="btn" data-act="slot-den">' + api.money(slot.denom) + '</button>'
-          + '<button type="button" class="btn" data-act="slot-bet">BET ' + slot.creditsBet + '</button></div>';
-        html += '<div class="bet-spot on"><span class="spot-lab">WAGER</span>' + F.betChip(betCents()) + '</div>';
         return html;
       }
       function actions() {
-        return '<div class="felt-acts"><button type="button" class="btn gold" data-act="slot-spin">' + (slot.round ? 'SPIN WHEEL' : 'SPIN') + '</button></div>';
+        return '<div class="slot-ctrl">'
+          + '<button type="button" class="btn" data-act="slot-den">' + api.money(slot.denom) + '</button>'
+          + '<button type="button" class="btn" data-act="slot-bet">BET ' + slot.creditsBet + '</button>'
+          + '<button type="button" class="btn" data-act="slot-max">MAX BET</button>'
+          + '<button type="button" class="btn gold slot-spin" data-act="slot-spin">' + (slot.round ? 'SPIN WHEEL' : 'SPIN') + '</button>'
+          + '</div>';
       }
       function render() {
         if (!F.$('floorBody')) return;
@@ -83,6 +85,12 @@
           if (act === 'slot-bet') {
             if (slot.round) return true;
             slot.creditsBet = slot.creditsBet === 5 ? 1 : slot.creditsBet + 1;
+            slot.creditsBet = M.clampStep(slot.creditsBet, 5, slot.denom, slot.machine) || 1;
+            api.save(); render(); return true;
+          }
+          if (act === 'slot-max') {
+            if (slot.round) return true;
+            slot.creditsBet = M.clampStep(5, 5, slot.denom, slot.machine) || 1;
             api.save(); render(); return true;
           }
           if (act === 'help') {

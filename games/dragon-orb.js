@@ -2,6 +2,7 @@
   var S = window.SlotMath;
   var M = window.CasinoMath;
   var F = window.VEFloor;
+  var ART = window.VESlotArt;
   var DENOMS = [1, 5, 25, 100, 500];
 
   VE.register({
@@ -23,21 +24,17 @@
       var busy = false;
       function canLeave() { return !slot.round && !slot.handpay && !busy; }
       function betCents() { return slot.denom * slot.creditsBet; }
-      function cellLabel(cell) {
-        if (!cell) return '';
-        if (cell.kind === 'cash') return String(cell.credits);
-        if (cell.kind === 'MINI' || cell.kind === 'MINOR' || cell.kind === 'MAJOR') return cell.kind;
-        if (cell.kind === 'gong') return 'GONG';
-        if (cell.kind === 'pic') return 'DRAGON';
-        if (cell.kind === 'low') return 'COIN';
-        return '';
+      function cellArt(cell) {
+        if (!cell) return ART.symbol('blank');
+        if (cell.kind === 'cash' || cell.kind === 'MINI' || cell.kind === 'MINOR' || cell.kind === 'MAJOR') return ART.orb(cell);
+        return ART.symbol(cell.kind);
       }
       function gridHtml(grid, locked) {
         var html = '<div class="slot-grid dragon">';
         for (var r = 0; r < 3; r++) for (var c = 0; c < 5; c++) {
           var cell = locked ? locked[r][c] : (grid && grid[r] ? grid[r][c] : null);
           var kind = cell ? cell.kind : 'blank';
-          html += '<div class="slot-cell o-' + kind + (locked && locked[r][c] ? ' lock' : '') + '">' + cellLabel(cell) + '</div>';
+          html += '<div class="slot-cell o-' + kind + (locked && locked[r][c] ? ' lock' : '') + '">' + cellArt(cell) + '</div>';
         }
         return html + '</div>';
       }
@@ -45,17 +42,27 @@
         var r = slot.round;
         var html = '<div class="floor-status" id="floorStatus"></div>';
         html += '<div class="jp-row"><span>MINI</span><span>MINOR</span><span>MAJOR</span><span>GRAND 500×</span></div>';
-        html += r && r.kind === 'hold' ? gridHtml(null, r.locked) : gridHtml(slot.grid);
+        var show = slot.grid;
+        if (!show || !show.length) {
+          show = [];
+          for (var rr = 0; rr < 3; rr++) {
+            show[rr] = [];
+            for (var cc = 0; cc < 5; cc++) show[rr][cc] = { kind: (rr === 1 && cc === 2) ? 'pic' : 'low' };
+          }
+        }
+        html += r && r.kind === 'hold' ? gridHtml(null, r.locked) : gridHtml(show);
         html += '<div class="rules-strip">6+ Gold Orbs lock Hold & Spin. Each new orb resets 3 respins. Fill all 15 for the Grand. 3 Gongs start free games with a giant center symbol.</div>';
-        html += '<div class="game-acts"><button type="button" class="btn" data-act="slot-den">' + api.money(slot.denom) + '</button>'
-          + '<button type="button" class="btn" data-act="slot-bet">BET ' + slot.creditsBet + '</button></div>';
-        html += '<div class="bet-spot on"><span class="spot-lab">WAGER</span>' + F.betChip(betCents()) + '</div>';
         return html;
       }
       function actions() {
         var r = slot.round;
         var label = r && r.kind === 'hold' ? 'RESPIN ' + r.respins : r && r.kind === 'free' ? 'FREE GAME' : 'SPIN';
-        return '<div class="felt-acts"><button type="button" class="btn gold" data-act="slot-spin">' + label + '</button></div>';
+        return '<div class="slot-ctrl">'
+          + '<button type="button" class="btn" data-act="slot-den">' + api.money(slot.denom) + '</button>'
+          + '<button type="button" class="btn" data-act="slot-bet">BET ' + slot.creditsBet + '</button>'
+          + '<button type="button" class="btn" data-act="slot-max">MAX BET</button>'
+          + '<button type="button" class="btn gold slot-spin" data-act="slot-spin">' + label + '</button>'
+          + '</div>';
       }
       function render() {
         if (!F.$('floorBody')) return;
@@ -140,6 +147,11 @@
             if (slot.round) return true;
             slot.creditsBet = slot.creditsBet >= 50 ? 1 : slot.creditsBet + 1;
             slot.creditsBet = M.clampStep(slot.creditsBet, 50, slot.denom, slot.machine) || 1;
+            api.save(); render(); return true;
+          }
+          if (act === 'slot-max') {
+            if (slot.round) return true;
+            slot.creditsBet = M.clampStep(50, 50, slot.denom, slot.machine) || 1;
             api.save(); render(); return true;
           }
           if (act === 'help') {

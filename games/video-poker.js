@@ -155,7 +155,6 @@
           html += '<div class="vp-slot" data-vp-slot="' + i + '">'
             + '<button type="button" class="vp-card" data-act="vp-hold" data-i="' + i + '" aria-label="Hold card ' + (i + 1) + '">'
             + cardFace(slot.cards[i], held ? 'held' : '')
-            + (held ? '<span class="held-banner">HELD</span>' : '')
             + '</button>'
             + '<button type="button" class="vp-hold-btn' + (held ? ' on' : '') + '" data-act="vp-hold" data-i="' + i + '">'
             + (held ? 'HELD' : 'HOLD') + '</button>'

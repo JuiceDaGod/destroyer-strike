@@ -36,9 +36,9 @@ const GAMES = [
   { id: 'mississippi-stud', name: 'Mississippi Stud', primary: '[data-act="ms-deal"]', spot: '[data-dnd-spot="ante"]', extra: '[data-dnd-spot="bonus"]', after: msAfter },
   { id: 'let-it-ride', name: 'Let It Ride', primary: '[data-act="lir-deal"]', spot: '[data-dnd-spot="unit"]', extra: '[data-dnd-spot="bonus"]', after: lirAfter },
   { id: 'caribbean-stud', name: 'Caribbean Stud Poker', primary: '[data-act="cs-deal"]', spot: '[data-dnd-spot="ante"]', extra: '[data-dnd-spot="prog"]', after: csAfter },
-  { id: 'huff-n-mansion', name: "Huff N' Mansion", primary: '[data-act="slot-spin"]', chipSel: '.bet-chip', after: slotAfter },
-  { id: 'dragon-orb', name: 'Dragon Orb Hold & Spin', primary: '[data-act="slot-spin"]', chipSel: '.bet-chip', after: slotAfter },
-  { id: 'vegas-triple-7s', name: 'Vegas Triple 7s', primary: '[data-act="slot-spin"]', chipSel: '.bet-chip', after: slotAfter }
+  { id: 'huff-n-mansion', name: "Huff N' Mansion", primary: '[data-act="slot-spin"]', chipSel: '.slot-sym', after: slotAfter },
+  { id: 'dragon-orb', name: 'Dragon Orb Hold & Spin', primary: '[data-act="slot-spin"]', chipSel: '.slot-sym', after: slotAfter },
+  { id: 'vegas-triple-7s', name: 'Vegas Triple 7s', primary: '[data-act="slot-spin"]', chipSel: '.slot-sym', after: slotAfter }
 ];
 
 let failed = 0;
@@ -320,7 +320,7 @@ async function readVpHand(page) {
         face: card ? card.getAttribute('data-face') : '',
         rank: card ? card.getAttribute('data-rank') : '',
         suit: card ? card.getAttribute('data-suit') : '',
-        held: !!slot.querySelector('.held-banner, .vp-hold-btn.on')
+        held: !!slot.querySelector('.vp-hold-btn.on')
       };
     });
   });
@@ -547,6 +547,31 @@ async function auditScreen(page, origin, vp, game) {
       await new Promise(function (r) { setTimeout(r, 100); });
     }
     ok(vp.name + ' ' + game.name + ' round finished and table is playable again', finish.ready, JSON.stringify(finish));
+    const gfx = await page.evaluate(function (id) {
+      function visible(el) {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const st = getComputedStyle(el);
+        return r.width > 8 && r.height > 8 && st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) > 0.2;
+      }
+      if (id === 'big-six') {
+        const svg = document.querySelector('#sixwheel .six-svg');
+        const wedges = svg ? svg.querySelectorAll('path').length : 0;
+        return { ok: visible(svg) && wedges >= 54, detail: 'wedges=' + wedges };
+      }
+      if (id === 'roulette' || id === 'cosmic-crash' || id === 'double-spin-roulette') {
+        const svg = document.querySelector('.wheel-svg');
+        const paths = svg ? svg.querySelectorAll('path, circle').length : 0;
+        return { ok: visible(svg) && paths >= 8, detail: 'wheelParts=' + paths };
+      }
+      if (id === 'huff-n-mansion' || id === 'dragon-orb' || id === 'vegas-triple-7s') {
+        const syms = document.querySelectorAll('.slot-sym');
+        const shown = Array.prototype.filter.call(syms, visible).length;
+        return { ok: shown >= 3, detail: 'symbols=' + shown };
+      }
+      return { ok: true, detail: '' };
+    }, game.id);
+    ok(vp.name + ' ' + game.name + ' rendered graphics are visible', gfx.ok, gfx.detail);
     if (game.id !== 'lobby') await goLobby(page);
   }
 

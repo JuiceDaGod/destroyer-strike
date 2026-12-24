@@ -31,7 +31,7 @@
         html += '<div class="rules-strip">Blind Straight 1:1 · Flush 3:2 · Full House 3:1 · Quads 10:1 · SF 50:1 · Royal 500:1 · Dealer qualifies pair or better</div>';
         html += '<div class="card-hands"><div class="card-hand"><div class="hand-lab">DEALER</div><div class="hand-row">'
           + (r && r.showDealer ? cardsHtml(r.dealer, 2) : cardsHtml([], 2, true)) + '</div></div>';
-        html += '<div class="card-hand"><div class="hand-lab">COMMUNITY</div><div class="hand-row">';
+        html += '<div class="card-hand"><div class="hand-lab">COMMUNITY</div><div class="hand-row community-row">';
         for (var i = 0; i < 5; i++) html += F.cardHtml(r && i < r.shown ? r.community[i] : null, 'lg');
         html += '</div></div>';
         html += '<div class="card-hand"><div class="hand-lab">PLAYER</div><div class="hand-row">'
