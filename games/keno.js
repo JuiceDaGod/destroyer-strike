@@ -95,8 +95,8 @@
           F.finishRound(api, slot, {
             payout: pay,
             wagered: bet(),
-            title: pay > 0 ? 'YOU WIN! +' + api.money(pay) : 'NO CATCHES — HOUSE WINS',
-            detail: catches + ' catches on ' + slot.picks.length + ' spots · ' + api.money(pay),
+            title: pay > 0 ? catches + ' CATCHES — PAID ' + api.money(pay) : 'NO CATCHES — HOUSE WINS',
+            detail: catches + ' catches on ' + slot.picks.length + ' spots · paytable ' + M.kenoPay(slot.picks.length, catches) + ' for 1',
             note: 'Keno ' + catches + ' catches'
           }, render);
           var st = F.$('floorStatus');

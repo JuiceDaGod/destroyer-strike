@@ -291,31 +291,59 @@
         });
       }
 
+      function cosmicNote(pocket, opts, bets) {
+        var col = color(pocket).toUpperCase();
+        var bits = ['Winning pocket ' + pocket + ' ' + col];
+        if (opts.crashed) {
+          bits.push('Rocket crashed before lock · bonus lost · straight-ups pay 35:1');
+        } else if (opts.multNumber != null) {
+          var hit = pocketNumEq(opts.multNumber, pocket);
+          bits.push('Cosmic number ' + opts.multNumber + ' locked at ' + Math.floor(Number(opts.multiplier) || 0) + '× · ' + (hit ? 'HIT' : 'MISSED'));
+          if (hit) bits.push('Straight-up ' + pocket + ' pays ' + Math.floor(Number(opts.multiplier) || 0) + ':1 plus the stake');
+          else bits.push('Straight-ups pay standard 35:1 · splits and outside bets stay standard');
+        }
+        var straight = (bets || []).filter(function (b) { return b.type === 'straight' && pocketNumEq(b.n, pocket); })[0];
+        if (straight) bits.push('Straight ' + pocket + ' stake ' + api.money(straight.amount));
+        return bits.join(' · ');
+      }
+      function pocketNumEq(a, b) {
+        var na = a === '00' ? 37 : +a;
+        var nb = b === '00' ? 37 : +b;
+        return na === nb;
+      }
+
       function finishRound(pocket) {
         var opts = {
           crashed: !!slot.round.crashed,
           multiplier: slot.round.multiplier,
           multNumber: slot.round.multNumber
         };
-        var settled = M.settleCosmic(slot.lastBets || slot.bets, pocket, opts);
+        var bets = slot.lastBets || slot.bets;
+        var settled = M.settleCosmic(bets, pocket, opts);
         var wagered = slot.round.wagered || 0;
         slot.history = (slot.history || []).concat([pocket]).slice(-40);
         slot.lastPocket = pocket;
         slot.bets = [];
-        var note = 'Cosmic ' + pocket + (opts.crashed ? ' crash · straights 35:1' : (' ' + opts.multiplier + '× on ' + opts.multNumber));
+        var note = cosmicNote(pocket, opts, bets);
         slot.round = null;
         busy = false;
         var col = color(pocket).toUpperCase();
-        var title = settled.payout > wagered ? '#' + pocket + ' ' + col + ' — YOU WIN ' + api.money(settled.payout) : (opts.crashed ? 'CRASHED — STRAIGHT-UPS 35:1 · ' + api.money(settled.payout) : (settled.payout > 0 ? '#' + pocket + ' ' + col + ' — ' + api.money(settled.payout) : '#' + pocket + ' ' + col + ' — HOUSE WINS'));
+        var net = settled.payout - wagered;
+        var title = settled.payout > wagered
+          ? '#' + pocket + ' ' + col + ' — PAID ' + api.money(settled.payout)
+          : (settled.payout > 0
+            ? '#' + pocket + ' ' + col + ' — PAID ' + api.money(settled.payout)
+            : '#' + pocket + ' ' + col + ' — HOUSE WINS');
+        if (settled.payout > wagered) title += ' · NET +' + api.money(net);
         F.finishRound(api, slot, {
           payout: settled.payout,
           wagered: wagered,
           title: title,
-          detail: note + ' · paid ' + api.money(settled.payout),
+          detail: note,
           note: note
         }, render);
         var st = F.$('floorStatus');
-        if (st) st.textContent = pocket + ' ' + col + ' · ' + api.money(settled.payout);
+        if (st) st.textContent = pocket + ' ' + col + ' · paid ' + api.money(settled.payout);
       }
 
       function prepareCashOut() {

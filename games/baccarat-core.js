@@ -86,7 +86,7 @@
     function prepareCashOut() {
       if (!slot.round) return;
       var deal = slot.round.deal;
-      var settled = M.settleBaccarat(deal, slot.bets, cfg.variant);
+      var settled = M.settleBaccarat(deal, slot.lastBets || slot.bets, cfg.variant);
       slot.history = (slot.history || []).concat([deal.outcome]).slice(-60);
       slot.round = null;
       busy = false;
@@ -108,7 +108,7 @@
       api.save(); render();
       api.wait(F.pace(api, 'deal')).then(function () {
         if (!slot.round) { busy = false; return; }
-        var settled = M.settleBaccarat(deal, slot.bets, cfg.variant);
+        var settled = M.settleBaccarat(deal, slot.lastBets || slot.bets, cfg.variant);
         slot.history = (slot.history || []).concat([deal.outcome]).slice(-60);
         var note = deal.outcome.toUpperCase() + ' ' + deal.playerTotal + '-' + deal.bankerTotal;
         slot.round.message = note;
@@ -118,12 +118,12 @@
           slot.round = null;
           busy = false;
           var who = deal.outcome === 'tie' ? 'TIE' : (deal.outcome === 'player' ? 'PLAYER WINS' : 'BANKER WINS');
-          var title = settled.payout > wagered ? 'YOU WIN! +' + api.money(settled.payout) : (settled.payout === wagered && wagered ? 'PUSH — BET RETURNED' : 'HOUSE WINS');
+          var title = settled.payout > wagered ? who + ' — PAID ' + api.money(settled.payout) : (settled.payout === wagered && wagered ? 'PUSH — BET RETURNED' : (settled.payout > 0 ? who + ' — PAID ' + api.money(settled.payout) : 'HOUSE WINS'));
           F.finishRound(api, slot, {
             payout: settled.payout,
             wagered: wagered,
             title: title,
-            detail: who + ' — ' + deal.playerTotal + ' vs ' + deal.bankerTotal + ' · ' + api.money(settled.payout),
+            detail: who + ' — Player ' + deal.playerTotal + ' vs Banker ' + deal.bankerTotal + (settled.lines && settled.lines.length ? ' · ' + settled.lines.join(' · ') : ''),
             note: note
           }, render);
           setStatus(note + ' · ' + api.money(settled.payout));
@@ -170,8 +170,8 @@
       handleAct: function (act, el) {
         if (act === 'chip') { slot.chip = +el.dataset.cents; F.sndChip(api); api.save(); render(); return true; }
         if (act === 'bac-spot') { placeSpot(el.dataset.id, slot.chip); return true; }
-        if (act === 'bac-clear') { slot.bets = {}; api.save(); render(); return true; }
-        if (act === 'bac-rebet') { slot.bets = Object.assign({}, slot.lastBets || {}); api.save(); render(); return true; }
+        if (act === 'bac-clear') { if (!slot.round) { slot.bets = {}; api.save(); render(); } return true; }
+        if (act === 'bac-rebet') { if (!slot.round) { slot.bets = Object.assign({}, slot.lastBets || {}); api.save(); render(); } return true; }
         if (act === 'bac-deal') { deal(); return true; }
         if (act === 'help') { api.openSheet('<h2>' + cfg.title + '</h2><p>' + cfg.help + '</p>' + F.helpFoot(api)); return true; }
         if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }

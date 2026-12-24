@@ -174,14 +174,14 @@
       busy = false;
       var wagered = r.wagered || r.bet;
       var title;
-      if (payout > wagered) title = (r.hands.some(function (h) { return M.isBlackjack(h.cards) && !h.fromSplit; }) ? 'BLACKJACK! +' : 'YOU WIN! +') + api.money(payout);
+      if (payout > wagered) title = (r.hands.some(function (h) { return M.isBlackjack(h.cards) && !h.fromSplit; }) ? 'BLACKJACK — PAID ' : 'PAID ') + api.money(payout);
       else if (payout === wagered) title = 'PUSH — BET RETURNED';
-      else title = 'DEALER WINS';
+      else title = payout > 0 ? 'PAID ' + api.money(payout) : 'DEALER WINS';
       F.finishRound(api, slot, {
         payout: payout,
         wagered: wagered,
         title: title,
-        detail: (r.push22 ? 'PUSH 22 · ' : '') + r.message + ' · Dealer ' + dv.total + ' · ' + api.money(payout),
+        detail: (r.push22 ? 'PUSH 22 · ' : '') + r.message + ' · Dealer ' + dv.total + (r.insurance ? ' · Insurance ' + api.money(r.insurance) : ''),
         note: cfg.title + ' ' + api.money(payout)
       }, render);
       setStatus((r.push22 ? 'PUSH 22 · ' : '') + r.message + ' · ' + api.money(payout));

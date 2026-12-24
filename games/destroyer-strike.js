@@ -507,8 +507,8 @@
           render();
           if (window.VEFloor) {
             window.VEFloor.announce(api, slot, {
-              title: 'YOU WIN! +' + api.money(pay),
-              detail: sc.mult + '× · hand pay ' + api.money(pay),
+              title: 'PAID ' + api.money(pay),
+              detail: sc.mult + '× on ' + api.money(round.betCents) + ' · hand pay ' + api.money(pay) + ' · Total bet ' + api.money(round.betCents) + ' · Total paid ' + api.money(pay),
               payout: pay,
               wagered: round.betCents,
               tone: 'win'
@@ -531,8 +531,8 @@
         return celebrate(pay, sc).then(function () {
           if (!window.VEFloor) return;
           window.VEFloor.announce(api, slot, {
-            title: pay > 0 ? 'YOU WIN! +' + api.money(pay) : 'NO WIN — HOUSE WINS',
-            detail: (sc.mult || 0) + '× · paid ' + api.money(pay),
+            title: pay > 0 ? 'PAID ' + api.money(pay) : 'NO WIN — HOUSE WINS',
+            detail: (sc.mult || 0) + '× on ' + api.money(round.betCents) + ' · Total bet ' + api.money(round.betCents) + ' · Total paid ' + api.money(pay) + ' · Net ' + api.money(pay - round.betCents),
             payout: pay,
             wagered: round.betCents,
             tone: pay > 0 ? 'win' : 'lose'

@@ -353,6 +353,8 @@ async function auditScreen(page, origin, vp, game) {
   if (game.id === 'lobby') {
     const tiles = await page.$$eval('#floor .tile.live', function (nodes) { return nodes.length; });
     ok(vp.name + ' Lobby has live tiles', tiles >= 17, 'tiles=' + tiles);
+    const updateBtn = await page.$eval('[data-act="update-app"]', function (el) { return (el.textContent || '').trim(); }).catch(function () { return ''; });
+    ok(vp.name + ' Lobby has Update App v1.1.2', /Update App/.test(updateBtn) && /v1\.1\.2/.test(updateBtn), updateBtn);
   } else {
     await placeBet(page, game);
     if (game.chip !== false) {

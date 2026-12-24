@@ -225,9 +225,22 @@
       else if (payout > 0) title = 'YOU WIN! +' + api.money(payout);
       else title = 'HOUSE WINS';
     }
+    var net = payout - wagered;
+    var mathLine = '';
+    if (wagered > 0) {
+      mathLine = 'Total bet ' + api.money(wagered)
+        + ' · Total paid ' + api.money(payout)
+        + ' · Net ' + (net > 0 ? '+' : '') + api.money(net);
+    } else if (payout > 0) {
+      mathLine = 'Paid to credits ' + api.money(payout);
+    }
+    var detail = opts.detail || '';
+    if (mathLine && detail.indexOf('Total paid') === -1 && detail.indexOf('Paid to credits') === -1) {
+      detail = detail ? (detail + ' · ' + mathLine) : mathLine;
+    }
     announce(api, slot, {
       title: title,
-      detail: opts.detail || '',
+      detail: detail,
       payout: payout,
       wagered: wagered,
       tone: opts.tone

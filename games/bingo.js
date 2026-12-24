@@ -113,8 +113,8 @@
           F.finishRound(api, slot, {
             payout: pay,
             wagered: wager(),
-            title: pay > 0 ? 'BINGO! +' + api.money(pay) : 'NO BINGO — HOUSE WINS',
-            detail: (notes.join(' · ') || 'No winning pattern') + ' · ' + api.money(pay),
+            title: pay > 0 ? 'BINGO — PAID ' + api.money(pay) : 'NO BINGO — HOUSE WINS',
+            detail: (notes.join(' · ') || 'No winning pattern'),
             note: notes.join(', ') || 'No bingo'
           }, render);
           var st = F.$('floorStatus');

@@ -186,8 +186,7 @@
         api.wait(F.pace(api, 'wheel')).then(function () {
           if (!slot.round) { busy = false; return; }
           var rest = (slot.lastBets || []).filter(function (b) { return b.type !== 'bonus'; });
-          var bonusBets = (slot.lastBets || []).filter(function (b) { return b.type === 'bonus'; });
-          var ring = M.settleDoubleSpinBonus(rest.concat(bonusBets), inner, outer);
+          var ring = M.settleDoubleSpinBonus(rest, inner, outer);
           var pay = (slot.round.bonusPay || 0) + ring.payout;
           slot.history = (slot.history || []).concat([inner, outer]).slice(-40);
           finishRound(pay, 'Double Spin bonus ' + inner + '/' + outer);
@@ -200,12 +199,12 @@
         slot.bets = [];
         slot.round = null;
         busy = false;
-        var title = payout > wagered ? 'YOU WIN! +' + api.money(payout) : (payout > 0 ? note + ' — ' + api.money(payout) : note + ' — HOUSE WINS');
+        var title = payout > wagered ? 'PAID ' + api.money(payout) : (payout > 0 ? note + ' — ' + api.money(payout) : note + ' — HOUSE WINS');
         F.finishRound(api, slot, {
           payout: payout,
           wagered: wagered,
           title: title,
-          detail: note + ' · paid ' + api.money(payout),
+          detail: note,
           note: note
         }, render);
         var st = F.$('floorStatus');
@@ -218,8 +217,7 @@
           var inner = slot.round.inner != null ? slot.round.inner : M.doubleSpinPocket();
           var outer = slot.round.outer != null ? slot.round.outer : M.doubleSpinPocket();
           var rest = (slot.lastBets || []).filter(function (b) { return b.type !== 'bonus'; });
-          var bonusBets = (slot.lastBets || []).filter(function (b) { return b.type === 'bonus'; });
-          var ring = M.settleDoubleSpinBonus(rest.concat(bonusBets), inner, outer);
+          var ring = M.settleDoubleSpinBonus(rest, inner, outer);
           finishRound((slot.round.bonusPay || 0) + ring.payout, 'Double Spin cash-out bonus');
           return;
         }
@@ -229,8 +227,7 @@
           var inner2 = M.doubleSpinPocket();
           var outer2 = M.doubleSpinPocket();
           var rest2 = (slot.lastBets || []).filter(function (b) { return b.type !== 'bonus'; });
-          var bonusBets2 = (slot.lastBets || []).filter(function (b) { return b.type === 'bonus'; });
-          finishRound(bonusPay + M.settleDoubleSpinBonus(rest2.concat(bonusBets2), inner2, outer2).payout, 'Double Spin cash-out');
+          finishRound(bonusPay + M.settleDoubleSpinBonus(rest2, inner2, outer2).payout, 'Double Spin cash-out');
           return;
         }
         finishRound(M.settleDoubleSpin(slot.lastBets || slot.bets, pocket).payout, 'Double Spin ' + pocket);

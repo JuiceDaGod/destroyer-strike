@@ -38,6 +38,10 @@ jobs:
       - name: Build signed APK
         env:
           GRADLE_BIN: gradle
+          VEGAS_KEYSTORE: ${{ github.workspace }}/android/app/vegas-experience.keystore
+          VEGAS_STORE_PASS: vegas-experience
+          VEGAS_KEY_ALIAS: vegas
+          VEGAS_KEY_PASS: vegas-experience
         run: ./android/sign-release.sh
       - name: Upload APK
         uses: actions/upload-artifact@v4

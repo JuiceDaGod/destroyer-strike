@@ -241,12 +241,12 @@
           slot.round = null;
           busy = false;
           var notes = result.notes.join(' · ') || 'No decision';
-          var title = result.payout > 0 ? 'YOU WIN! +' + api.money(result.payout) : (result.total === 7 ? 'SEVEN OUT — HOUSE WINS' : ('ROLL ' + result.total + ' — ' + notes));
+          var title = result.payout > 0 ? 'ROLL ' + result.total + ' — PAID ' + api.money(result.payout) : (result.total === 7 ? 'SEVEN OUT — HOUSE WINS' : ('ROLL ' + result.total + ' — ' + notes));
           F.finishRound(api, slot, {
             payout: result.payout,
             wagered: 0,
             title: title,
-            detail: dice[0] + '+' + dice[1] + '=' + result.total + ' · ' + notes + ' · ' + api.money(result.payout),
+            detail: dice[0] + '+' + dice[1] + '=' + result.total + ' · ' + notes + ' · Place and Buy winners pay profit only and keep the stake on the felt',
             note: 'Crapless ' + result.total + ' ' + result.notes.join(', '),
             tone: result.payout > 0 ? 'win' : (result.keep.point ? 'push' : 'lose')
           }, render);

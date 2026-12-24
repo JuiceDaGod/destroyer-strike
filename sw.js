@@ -1,4 +1,4 @@
-const CACHE = 'vegas-experience-v10';
+const CACHE = 'vegas-experience-v11';
 const ASSETS = [
   './',
   './index.html',

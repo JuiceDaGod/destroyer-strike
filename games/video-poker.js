@@ -113,12 +113,12 @@
         slot.round = null;
         busy = false;
         var wagered = betCents();
-        var title = pay > 0 ? ((LABELS[hand] || 'WIN').toUpperCase() + '! +' + api.money(pay)) : 'NO WIN — HOUSE WINS';
+        var title = pay > 0 ? ((LABELS[hand] || 'WIN').toUpperCase() + ' — PAID ' + api.money(pay)) : 'NO WIN — HOUSE WINS';
         F.finishRound(api, slot, {
           payout: pay,
           wagered: wagered,
           title: title,
-          detail: (LABELS[hand] || 'No winning hand') + ' · ' + api.money(pay),
+          detail: (LABELS[hand] || 'No winning hand') + ' · ' + credits + ' credits × ' + api.money(slot.denom),
           note: (LABELS[hand] || 'No win') + ' ' + credits + ' cr'
         }, render);
         var st = F.$('floorStatus');

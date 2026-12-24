@@ -59,16 +59,17 @@
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round && slot.round.phase === 'decide' ? 'PLAY OR FOLD' : 'PLACE ANTE';
       }
-      function finish(payout, note) {
+      function finish(payout, note, played) {
+        var r = slot.round || {};
+        var wagered = (r.ante || slot.ante || 0) + (r.pairPlus || slot.pairPlus || 0) + (r.sixCard || slot.sixCard || 0) + (played ? (r.ante || 0) : 0);
         slot.round = null;
         busy = false;
-        var wagered = (slot.ante || 0) + (slot.pairPlus || 0) + (slot.sixCard || 0);
-        var title = payout > wagered ? 'YOU WIN! +' + api.money(payout) : (payout > 0 ? note : 'HOUSE WINS');
+        var title = payout > wagered ? 'PAID ' + api.money(payout) : (payout > 0 ? note + ' — PAID ' + api.money(payout) : 'HOUSE WINS');
         F.finishRound(api, slot, {
           payout: payout,
           wagered: wagered,
           title: title,
-          detail: note + ' · ' + api.money(payout),
+          detail: note,
           note: note
         }, render);
         var st = F.$('floorStatus');
@@ -79,7 +80,7 @@
         else if (slot.round) {
           var r = slot.round;
           var s = M.settleThreeCard(r.player, r.dealer, { ante: r.ante, pairPlus: r.pairPlus, sixCard: r.sixCard }, false);
-          finish(s.payout, s.lines.join(' · '));
+          finish(s.payout, s.lines.join(' · '), false);
         }
       }
 
@@ -98,7 +99,7 @@
         api.save(); render();
         if (!slot.ante) {
           var s = M.settleThreeCard(player, dealer, { ante: 0, pairPlus: slot.pairPlus || 0, sixCard: slot.sixCard || 0 }, false);
-          finish(s.payout, s.lines.join(' · ') || 'Pair Plus');
+          finish(s.payout, s.lines.join(' · ') || 'Pair Plus', false);
         }
       }
       function play() {
@@ -109,14 +110,14 @@
         r.showDealer = true;
         var s = M.settleThreeCard(r.player, r.dealer, { ante: r.ante, pairPlus: r.pairPlus, sixCard: r.sixCard }, true);
         render();
-        api.wait(F.pace(api, 'reveal')).then(function () { finish(s.payout, s.lines.join(' · ')); });
+        api.wait(F.pace(api, 'reveal')).then(function () { finish(s.payout, s.lines.join(' · '), true); });
       }
       function fold() {
         var r = slot.round;
         if (!r || r.phase !== 'decide') return;
         r.showDealer = true;
         var s = M.settleThreeCard(r.player, r.dealer, { ante: r.ante, pairPlus: r.pairPlus, sixCard: r.sixCard }, false);
-        finish(s.payout, s.lines.join(' · '));
+        finish(s.payout, s.lines.join(' · '), false);
       }
 
       function placeSpot(id, cents) {

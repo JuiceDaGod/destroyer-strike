@@ -255,12 +255,16 @@
           next.buy[n] = 0;
         } else if (total === n) {
           if (next.place[n]) {
-            payRef.pay += crapless ? M.craplessPlacePay(n, next.place[n]) : M.placePay(n, next.place[n]);
-            notes.push('Place ' + n);
+            /* Place stays up: stake remains on the felt, credits receive profit only. */
+            var placeFull = crapless ? M.craplessPlacePay(n, next.place[n]) : M.placePay(n, next.place[n]);
+            payRef.pay += Math.max(0, placeFull - next.place[n]);
+            notes.push('Place ' + n + ' profit, stake stays up');
           }
           if (next.buy[n]) {
-            payRef.pay += buyPay(n, next.buy[n], crapless);
-            notes.push('Buy ' + n);
+            /* Buy stays up: stake remains on the felt, credits receive true-odds profit minus 5% vig. */
+            var buyFull = buyPay(n, next.buy[n], crapless);
+            payRef.pay += Math.max(0, buyFull - next.buy[n]);
+            notes.push('Buy ' + n + ' profit, stake stays up');
           }
         }
       });

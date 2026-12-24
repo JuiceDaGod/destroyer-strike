@@ -141,7 +141,7 @@
         var tick = function () {
           if (!slot.round) return;
           if (i++ < ticks) { F.sndWheel(api); api.wait(Math.round(spinMs / ticks)).then(tick); return; }
-          var settled = M.settleRoulette(slot.bets, pocket);
+          var settled = M.settleRoulette(slot.lastBets || slot.bets, pocket);
           var wagered = slot.round.wagered;
           slot.history = (slot.history || []).concat([pocket]).slice(-40);
           slot.lastPocket = pocket;
@@ -149,12 +149,12 @@
           slot.round = null;
           busy = false;
           var col = color(pocket).toUpperCase();
-          var title = settled.payout > wagered ? '#' + pocket + ' ' + col + ' — YOU WIN ' + api.money(settled.payout) : (settled.payout > 0 ? '#' + pocket + ' ' + col + ' — ' + api.money(settled.payout) + ' BACK' : '#' + pocket + ' ' + col + ' — HOUSE WINS');
+          var title = settled.payout > wagered ? '#' + pocket + ' ' + col + ' — PAID ' + api.money(settled.payout) : (settled.payout > 0 ? '#' + pocket + ' ' + col + ' — ' + api.money(settled.payout) + ' BACK' : '#' + pocket + ' ' + col + ' — HOUSE WINS');
           F.finishRound(api, slot, {
             payout: settled.payout,
             wagered: wagered,
             title: title,
-            detail: 'Winning number ' + pocket + ' ' + col + ' · paid ' + api.money(settled.payout),
+            detail: 'Winning number ' + pocket + ' ' + col,
             note: 'Roulette ' + pocket
           }, render);
           var st = F.$('floorStatus');
@@ -173,10 +173,10 @@
           if (act === 'r-out') { if (!slot.round) addBet({ type: el.dataset.id, amount: slot.chip }); return true; }
           if (act === 'r-dozen') { if (!slot.round) addBet({ type: 'dozen', n: +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'r-col') { if (!slot.round) addBet({ type: 'column', n: +el.dataset.n, amount: slot.chip }); return true; }
-          if (act === 'r-clear') { slot.bets = []; slot.undo = []; api.save(); render(); return true; }
-          if (act === 'r-undo') { if (slot.undo && slot.undo.length) slot.bets = slot.undo.pop(); api.save(); render(); return true; }
-          if (act === 'r-double') { slot.bets = (slot.bets || []).map(function (b) { return Object.assign({}, b, { amount: b.amount * 2 }); }); api.save(); render(); return true; }
-          if (act === 'r-repeat') { slot.bets = JSON.parse(JSON.stringify(slot.lastBets || [])); api.save(); render(); return true; }
+          if (act === 'r-clear') { if (!slot.round) { slot.bets = []; slot.undo = []; api.save(); render(); } return true; }
+          if (act === 'r-undo') { if (!slot.round && slot.undo && slot.undo.length) slot.bets = slot.undo.pop(); api.save(); render(); return true; }
+          if (act === 'r-double') { if (!slot.round) { slot.bets = (slot.bets || []).map(function (b) { return Object.assign({}, b, { amount: b.amount * 2 }); }); api.save(); render(); } return true; }
+          if (act === 'r-repeat') { if (!slot.round) { slot.bets = JSON.parse(JSON.stringify(slot.lastBets || [])); api.save(); render(); } return true; }
           if (act === 'r-euro') { if (!slot.round) { slot.european = !slot.european; slot.bets = []; api.save(); render(); } return true; }
           if (act === 'r-spin') { spin(); return true; }
           if (act === 'help') {

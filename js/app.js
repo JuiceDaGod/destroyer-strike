@@ -6,6 +6,8 @@
   var ATM_FEE = 599;
   var MARKER_LIMIT = 250000;
   var HAND_PAY = 200000;
+  var APP_VERSION = '1.1.2';
+  var UPDATE_APK = 'https://github.com/JuiceDaGod/destroyer-strike/releases/latest/download/VegasExperience.apk';
   var DENOMS = [
     { c: 1, label: '1¢', bets: [40, 80, 100, 200, 500, 1000] },
     { c: 5, label: '5¢', bets: [8, 20, 40, 80, 200, 400] },
@@ -664,6 +666,7 @@
       + '<button type="button" class="btn" data-act="end"' + (anyLockedRound() ? ' disabled' : '') + '>End session</button>'
       + (seated ? '<button type="button" class="btn" data-act="lobby">Back to the lobby</button>' : '')
       + '<button type="button" class="btn ghost" data-act="share">Share</button>'
+      + '<button type="button" class="btn ghost" data-act="update-app">Update App · v' + APP_VERSION + '</button>'
       + '<button type="button" class="btn ghost" data-act="close">Close</button></div>');
   }
   function booksHtml(which) {
@@ -794,6 +797,29 @@
     paintGate();
     history.pushState({ ve: 'pocket' }, '');
   }
+  function updateStatus(msg) { toast(msg); }
+  window.__VEUpdateStatus = updateStatus;
+  function updateApp() {
+    updateStatus('Checking for the latest Vegas Experience…');
+    if (window.VegasNative && typeof window.VegasNative.downloadAndInstallUpdate === 'function') {
+      try {
+        window.VegasNative.downloadAndInstallUpdate(UPDATE_APK);
+      } catch (err) {
+        updateStatus('Could not start the Android update.');
+      }
+      return;
+    }
+    var refresh = Promise.resolve();
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+      refresh = navigator.serviceWorker.getRegistration().then(function (reg) {
+        return reg ? reg.update() : null;
+      }).catch(function () {});
+    }
+    refresh.then(function () {
+      updateStatus('Opening the latest Vegas Experience APK…');
+      window.open(UPDATE_APK, '_blank');
+    });
+  }
   function share() {
     var url = new URL('./', location.href).href;
     var data = { title: 'Vegas Experience', text: 'Vegas Experience, a play-money casino floor.', url: url };
@@ -858,6 +884,7 @@
     if (act === 'end') { openEnd(); return; }
     if (act === 'end-yes') { finishEnd(); return; }
     if (act === 'share') { share(); return; }
+    if (act === 'update-app') { updateApp(); return; }
     if (act === 'sit-bill') { beginSit(cents); return; }
     if (act === 'sit-custom') {
       var custom = parseMoney($('sit-amt') && $('sit-amt').value);

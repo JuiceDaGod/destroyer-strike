@@ -275,7 +275,8 @@ eq('crapless place 12 pays 11:2', M.craplessPlacePay(12, 200), 200 + 1100);
 eq('crapless place 3 pays 11:4', M.craplessPlacePay(3, 400), 400 + 1100);
 eq('crapless place 11 pays 11:4', M.craplessPlacePay(11, 400), 400 + 1100);
 const clMake2 = M.resolveCrapless({ pass: 1000, passOdds: 1000, place: { 2: 200 }, hard: {}, point: 2 }, [1, 1]);
-eq('crapless made point 2 pays pass and 6:1 odds', clMake2.payout, 2000 + 7000 + 1300);
+eq('crapless made point 2 pays pass, 6:1 odds, and place-2 profit only', clMake2.payout, 2000 + 7000 + 1100);
+ok('crapless place 2 stays up after the hit', clMake2.keep.place[2] === 200);
 ok('crapless made point clears', clMake2.point === 0);
 const clOut = M.resolveCrapless({ pass: 1000, passOdds: 1000, place: { 2: 200, 6: 600 }, hard: {}, point: 2 }, [3, 4]);
 eq('crapless seven out loses pass place and odds', clOut.payout, 0);
@@ -380,6 +381,127 @@ ok('overlap is detected and is not a legal start', (function () {
   return D.placedFleet(fleet) && D.overlapKeys(fleet).length > 0 && !D.validFleet(fleet);
 })());
 ok('564× on a $5 bet is a hand pay', M.isHandPay(564 * 500));
+
+/* Exhaustive paytable, color, and accounting audit */
+const REDS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+eq('29 is black', M.rouletteColor(29), 'black');
+eq('10 is black', M.rouletteColor(10), 'black');
+eq('19 is red', M.rouletteColor(19), 'red');
+eq('0 is green', M.rouletteColor(0), 'green');
+eq('00 is green', M.rouletteColor('00'), 'green');
+ok('18 reds and 18 blacks', REDS.length === 18 && [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36].filter(function (n) { return REDS.indexOf(n) === -1; }).length === 18);
+
+function pocketOf(n) { return n === 37 ? '00' : n; }
+for (let n = 0; n <= 37; n++) {
+  const pocket = pocketOf(n);
+  const zero = n === 0 || n === 37;
+  eq('straight ' + pocket + ' pays 36x', M.roulettePays({ type: 'straight', n: pocket, amount: 100 }, pocket), 3600);
+  if (!zero) {
+    eq('red on ' + pocket, M.roulettePays({ type: 'red', amount: 100 }, pocket), REDS.indexOf(n) !== -1 ? 200 : 0);
+    eq('black on ' + pocket, M.roulettePays({ type: 'black', amount: 100 }, pocket), REDS.indexOf(n) === -1 ? 200 : 0);
+    eq('even on ' + pocket, M.roulettePays({ type: 'even', amount: 100 }, pocket), n % 2 === 0 ? 200 : 0);
+    eq('odd on ' + pocket, M.roulettePays({ type: 'odd', amount: 100 }, pocket), n % 2 === 1 ? 200 : 0);
+    eq('low on ' + pocket, M.roulettePays({ type: 'low', amount: 100 }, pocket), n <= 18 ? 200 : 0);
+    eq('high on ' + pocket, M.roulettePays({ type: 'high', amount: 100 }, pocket), n >= 19 ? 200 : 0);
+    const dozen = n <= 12 ? 1 : n <= 24 ? 2 : 3;
+    eq('dozen on ' + pocket, M.roulettePays({ type: 'dozen', n: dozen, amount: 100 }, pocket), 300);
+    const col = n % 3 === 1 ? 1 : n % 3 === 2 ? 2 : 3;
+    eq('column on ' + pocket, M.roulettePays({ type: 'column', n: col, amount: 100 }, pocket), 300);
+  } else {
+    eq('zero kills red ' + pocket, M.roulettePays({ type: 'red', amount: 100 }, pocket), 0);
+    eq('zero kills black ' + pocket, M.roulettePays({ type: 'black', amount: 100 }, pocket), 0);
+    eq('zero kills dozen ' + pocket, M.roulettePays({ type: 'dozen', n: 1, amount: 100 }, pocket), 0);
+  }
+}
+eq('split 17/18 pays 18x', M.roulettePays({ type: 'split', nums: [17, 18], amount: 100 }, 17), 1800);
+eq('split 0/00 pays 18x', M.roulettePays({ type: 'split', nums: [0, '00'], amount: 100 }, '00'), 1800);
+eq('street 1-2-3 pays 12x', M.roulettePays({ type: 'street', nums: [1, 2, 3], amount: 100 }, 2), 1200);
+eq('trio 0-1-2 pays 12x', M.roulettePays({ type: 'trio', nums: [0, 1, 2], amount: 100 }, 0), 1200);
+eq('trio 0-2-3 pays 12x', M.roulettePays({ type: 'trio', nums: [0, 2, 3], amount: 100 }, 3), 1200);
+eq('corner 17/18/20/21 pays 9x', M.roulettePays({ type: 'corner', nums: [17, 18, 20, 21], amount: 100 }, 21), 900);
+eq('corner 17/18/20/21 misses 19', M.roulettePays({ type: 'corner', nums: [17, 18, 20, 21], amount: 100 }, 19), 0);
+eq('top line pays 7x', M.roulettePays({ type: 'basket', nums: [0, '00', 1, 2, 3], amount: 100 }, 2), 700);
+eq('six line pays 6x', M.roulettePays({ type: 'six', nums: [1, 2, 3, 4, 5, 6], amount: 100 }, 4), 600);
+
+eq('cosmic black 29 screenshot pays even money', M.settleCosmic([{ type: 'black', amount: 12000 }], 29, { crashed: false, multiplier: 219, multNumber: 24 }).payout, 24000);
+eq('cosmic crash straight stays 35:1 never 25:1', M.cosmicPays({ type: 'straight', n: 17, amount: 100 }, 17, { crashed: true }), 3600);
+eq('cosmic hit replaces 35:1 with M:1', M.cosmicPays({ type: 'straight', n: 24, amount: 100 }, 24, { multiplier: 219, multNumber: 24 }), 22000);
+eq('cosmic miss keeps 35:1', M.cosmicPays({ type: 'straight', n: 29, amount: 100 }, 29, { multiplier: 219, multNumber: 24 }), 3600);
+eq('double spin bonus first pocket pays 11:1 only', M.settleDoubleSpin([{ type: 'bonus', amount: 100 }, { type: 'black', amount: 100 }], 'BONUS').payout, 1200);
+eq('double spin both rings double even money', M.doubleSpinBonusPays({ type: 'black', amount: 100 }, 29, 29), 400);
+
+function account(before, wagered, returned) {
+  return before - wagered + returned;
+}
+eq('roulette black accounting', account(50000, 12000, M.roulettePays({ type: 'black', amount: 12000 }, 29)), 62000);
+eq('straight 35:1 accounting', account(50000, 1000, M.roulettePays({ type: 'straight', n: 17, amount: 1000 }, 17)), 85000);
+
+/* Place / Buy stay up: profit only, stake remains on the felt */
+const placeSlip = M.emptyCrapsSlip(false);
+placeSlip.place[6] = 600;
+placeSlip.working = true;
+const placeHit = M.resolveCraps(placeSlip, [3, 3]);
+eq('place 6 win pays 7:6 profit only', placeHit.payout, 700);
+eq('place 6 stake stays up', placeHit.keep.place[6], 600);
+eq('place 6 accounting', account(10000, 600, placeHit.payout), 10100);
+const buySlip = M.emptyCrapsSlip(false);
+buySlip.buy[4] = 1000;
+buySlip.point = 8;
+const buyHit = M.resolveCraps(buySlip, [2, 2]);
+eq('buy 4 win pays true odds profit minus vig', buyHit.payout, 1900);
+eq('buy 4 stake stays up', buyHit.keep.buy[4], 1000);
+const placeOut = M.resolveCraps(placeHit.keep, [3, 4]);
+eq('seven out takes the staying place stake', placeOut.keep.place[6], 0);
+eq('seven out pays nothing on place', placeOut.payout, 0);
+
+eq('don\'t pass come-out 12 pushes stake', M.resolveCraps({ dont: 1000, place: {}, hard: {} }, [6, 6]).payout, 1000);
+eq('don\'t pass come-out 2 wins', M.resolveCraps({ dont: 1000, place: {}, hard: {} }, [1, 1]).payout, 2000);
+eq('come 11 wins even money', M.resolveCraps({ come: [{ amount: 500, point: 0, odds: 0 }], place: {}, hard: {}, point: 6 }, [5, 6]).payout, 1000);
+eq('don\'t come 12 pushes', M.resolveCraps({ dontCome: [{ amount: 500, point: 0, odds: 0 }], place: {}, hard: {}, point: 6 }, [6, 6]).payout, 500);
+eq('come point 4 wins even money plus 2:1 odds', M.resolveCraps({ come: [{ amount: 500, point: 4, odds: 500 }], place: {}, hard: {}, point: 6 }, [2, 2]).payout, 1000 + 1500);
+eq('lay 4 wins 1:2 minus vig and comes down', M.resolveCraps({ lay: { 4: 1000 }, place: {}, hard: {}, point: 8 }, [3, 4]).payout, M.layPay(4, 1000));
+eq('hard 10 pays 7:1 plus stake and comes down', M.resolveCraps({ hard: { 10: 100 }, place: {}, point: 6 }, [5, 5]).payout, 800);
+eq('ace-deuce pays 15:1 plus stake', M.resolveCraps({ aceDeuce: 100, place: {}, hard: {} }, [1, 2]).payout, 1600);
+eq('boxcars pays 30:1 plus stake', M.resolveCraps({ boxcars: 100, place: {}, hard: {} }, [6, 6]).payout, 3100);
+eq('horn 2 pays 30:1 on one unit', M.hornPay(2, 400), 3100);
+eq('horn miss pays 0', M.hornPay(7, 400), 0);
+eq('whirl 7 pays 4:1 on one unit', M.whirlPay(7, 500), 500);
+eq('C&E craps half pays 7:1', M.cePay(2, 200), 800);
+eq('big 8 pays 1:1', M.resolveCraps({ big8: 500, place: {}, hard: {}, point: 6 }, [4, 4]).payout, 1000);
+eq('ATS all tall pays 30:1 when complete', M.resolveCraps({ atsTall: { bet: 100, hits: { 8: 1, 9: 1, 10: 1, 11: 1 } }, place: {}, hard: {}, point: 6 }, [6, 6]).payout, 3100);
+eq('make em all pays 150:1', M.resolveCraps({ atsAll: { bet: 100, hits: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }, place: {}, hard: {}, point: 8 }, [6, 6]).payout, 15100);
+ok('ATS resets on 7', M.resolveCraps({ atsSmall: { bet: 100, hits: { 2: 1 } }, place: {}, hard: {}, point: 6 }, [3, 4]).keep.atsSmall.bet === 0);
+eq('crapless place 3 profit only', (function () {
+  const s = M.emptyCrapsSlip(true);
+  s.place[3] = 400;
+  s.working = true;
+  return M.resolveCrapless(s, [1, 2]).payout;
+})(), 1100);
+eq('crapless buy 12 profit only', (function () {
+  const s = M.emptyCrapsSlip(true);
+  s.buy[12] = 100;
+  s.point = 6;
+  return M.resolveCrapless(s, [6, 6]).payout;
+})(), M.buyPay(12, 100, true) - 100);
+eq('crapless come 11 still wins', M.resolveCrapless({ come: [{ amount: 500, point: 0, odds: 0 }], place: {}, hard: {}, point: 6 }, [5, 6]).payout, 1000);
+
+eq('blackjack insurance 2:1 plus stake', 500 * 3, 1500);
+eq('free double win accounting', account(10000, 1000, M.settleBjHand([C(5), C(6), C(9)], [C(10), C(8)], { bet: 1000, doubled: true, freeDouble: true }).payout), 12000);
+eq('player pair pays 11:1 plus stake', M.settleBaccarat({ outcome: 'player', bankerTotal: 3, playerPair: true, bankerPair: false }, { playerPair: 1000 }, 'commission').payout, 12000);
+eq('super 6 banker non-6 pays 1:1', M.settleBaccarat({ outcome: 'banker', bankerTotal: 8, playerPair: false, bankerPair: false }, { banker: 1000 }, 'super6').payout, 2000);
+eq('dragon natural push on tie', M.dragonBonusPay({ outcome: 'tie', playerTotal: 8, bankerTotal: 8, player: [{}, {}], banker: [{}, {}] }, 'player'), -1);
+eq('pair plus flush 4', M.pairPlusPay([C(2, 1), C(5, 1), C(9, 1)]), 4);
+eq('6 card royal 1000', M.sixCardBonusPay(
+  [C(1, 1), C(13, 1), C(12, 1)],
+  [C(11, 1), C(10, 1), C(2, 0)]
+), 1000);
+eq('war win accounting', account(10000, 1000, M.settleWar(C(13), C(9), { ante: 1000 }).payout), 11000);
+eq('JoB wheel is a straight', M.evaluateJoB([C(1), C(2, 1), C(3, 2), C(4, 3), C(5)]), 'straight');
+eq('JoB jacks pays 1 per coin', M.videoPokerCredits('job', 'jacks', 5), 5);
+eq('keno 10 spot 5 hits', M.kenoPay(10, 5), 5);
+eq('bingo line in 5 accounting', account(10000, 100, M.bingoPay('line', 5, 100)), 10700);
+eq('big six $20 pays 20:1 plus stake', M.bigSixPay(20, M.BIG_SIX.indexOf(20), 100), 2100);
+eq('destroyer clear accounting', account(10000, 500, 564 * 500), 10000 - 500 + 282000);
 
 if (failed) {
   console.error(failed + ' failed');

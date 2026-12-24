@@ -54,16 +54,16 @@
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round && slot.round.phase === 'war' ? 'WAR OR SURRENDER' : 'PLACE ANTE';
       }
-      function finish(payout, note) {
+      function finish(payout, note, extraWager) {
+        var wagered = (slot.round ? ((slot.round.ante || 0) + (slot.round.tie || 0) + (extraWager || 0)) : ((slot.ante || 0) + (slot.tieBet || 0)));
         slot.round = null;
         busy = false;
-        var wagered = (slot.ante || 0) + (slot.tieBet || 0);
-        var title = payout > wagered ? 'YOU WIN! +' + api.money(payout) : (payout === wagered && wagered ? 'PUSH — BET RETURNED' : (payout > 0 ? note : 'HOUSE WINS'));
+        var title = payout > wagered ? 'PAID ' + api.money(payout) : (payout === wagered && wagered ? 'PUSH — BET RETURNED' : (payout > 0 ? note + ' — PAID ' + api.money(payout) : 'HOUSE WINS'));
         F.finishRound(api, slot, {
           payout: payout,
           wagered: wagered,
           title: title,
-          detail: note + ' · ' + api.money(payout),
+          detail: note,
           note: note
         }, render);
         var st = F.$('floorStatus');
@@ -105,13 +105,13 @@
         r.warP = dealCard();
         r.warD = dealCard();
         var s = M.settleWar(r.player, r.dealer, { ante: r.ante, tie: r.tie, war: r.ante }, r.warP, r.warD);
-        finish(s.payout, s.lines.join(' · '));
+        finish(s.payout, s.lines.join(' · '), r.ante);
       }
       function surrender() {
         var r = slot.round;
         if (!r || r.phase !== 'war') return;
         var s = M.settleWar(r.player, r.dealer, { ante: r.ante, tie: r.tie, surrender: true }, { r: 1, s: 0 }, { r: 1, s: 1 });
-        finish(s.payout, 'Surrender');
+        finish(s.payout, 'Surrender · half ante returned');
       }
 
       function placeSpot(id, cents) {
