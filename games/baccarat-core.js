@@ -1,0 +1,149 @@
+(function () {
+  var M = window.CasinoMath;
+  var F = window.VEFloor;
+
+  function mountBaccarat(api, cfg) {
+    var slot = api.gs();
+    var busy = false;
+    var shoe = [];
+
+    function ensureShoe() { if (shoe.length < 16) shoe = M.makeShoe(8); }
+    function canLeave() { return !slot.round && !slot.handpay && !busy; }
+    function setStatus(msg) { var el = F.$('floorStatus'); if (el) el.textContent = msg; }
+
+    function roads() {
+      var hist = slot.history || [];
+      var beads = hist.slice(-24).map(function (o) {
+        return '<i class="bead ' + o + '">' + o.charAt(0).toUpperCase() + '</i>';
+      }).join('');
+      var cols = [], last = null, col = [];
+      hist.forEach(function (o) {
+        if (o === 'tie') { if (col.length) col[col.length - 1] += 'T'; return; }
+        if (o !== last) { if (col.length) cols.push(col); col = [o]; last = o; }
+        else col.push(o);
+      });
+      if (col.length) cols.push(col);
+      var big = cols.slice(-12).map(function (c) {
+        return '<div class="road-col">' + c.map(function (o) {
+          var tie = /T/.test(o);
+          var side = o.charAt(0) === 'p' || o.indexOf('player') === 0 ? 'player' : 'banker';
+          if (o === 'player' || o.indexOf('player') === 0) side = 'player';
+          if (o.indexOf('banker') === 0) side = 'banker';
+          return '<i class="bead ' + side + '">' + (tie ? 'T' : '') + '</i>';
+        }).join('') + '</div>';
+      }).join('');
+      return '<div class="hand-lab">BEAD PLATE</div><div class="roads">' + (beads || '<span class="rules-strip">No coups yet</span>') + '</div>'
+        + '<div class="hand-lab">BIG ROAD</div><div class="roads">' + (big || '') + '</div>';
+    }
+
+    function body() {
+      var r = slot.round;
+      var b = slot.bets || {};
+      var html = '<div class="floor-status" id="floorStatus"></div><div class="rules-strip">' + cfg.rules + '</div>';
+      html += '<div class="hand-lab">PLAYER' + (r ? ' · ' + r.deal.playerTotal : '') + '</div><div class="hand-row">'
+        + (r ? r.deal.player.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null)) + '</div>';
+      html += '<div class="hand-lab">BANKER' + (r ? ' · ' + r.deal.bankerTotal : '') + '</div><div class="hand-row">'
+        + (r ? r.deal.banker.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null)) + '</div>';
+      html += roads();
+      html += F.rackHtml(slot.chip);
+      html += '<div class="game-acts">'
+        + spot('player', 'PLAYER 1:1', b.player)
+        + spot('banker', cfg.bankerLabel, b.banker)
+        + spot('tie', 'TIE 8:1', b.tie)
+        + spot('playerPair', 'P PAIR 11:1', b.playerPair)
+        + spot('bankerPair', 'B PAIR 11:1', b.bankerPair)
+        + (cfg.super6 ? spot('super6', 'SUPER 6 12:1', b.super6) : '')
+        + '</div>';
+      html += '<div class="felt-acts">'
+        + '<button type="button" class="btn" data-act="bac-clear">CLEAR</button>'
+        + '<button type="button" class="btn" data-act="bac-rebet">REBET</button>'
+        + '<button type="button" class="btn gold" data-act="bac-deal">DEAL</button>'
+        + '<button type="button" class="btn" data-act="help">RULES</button></div>';
+      return html;
+    }
+    function spot(id, label, amt) {
+      return '<button type="button" class="bet-spot' + (amt ? ' on' : '') + '" data-act="bac-spot" data-id="' + id + '">' + label + '<br>' + api.money(amt || 0) + '</button>';
+    }
+    function totalBet() {
+      var b = slot.bets || {};
+      return (b.player || 0) + (b.banker || 0) + (b.tie || 0) + (b.playerPair || 0) + (b.bankerPair || 0) + (b.super6 || 0);
+    }
+    function render() {
+      if (!F.$('floorBody')) return;
+      F.paintMeters(api, slot, totalBet(), slot.lastWin);
+      F.$('floorBody').className = 'floor-body felt-red';
+      F.$('floorBody').innerHTML = body();
+      setStatus(slot.round ? (slot.round.message || 'COUP') : (slot.machine < 500 ? 'INSERT MONEY' : 'PLACE BETS'));
+    }
+
+    function prepareCashOut() {
+      if (!slot.round) return;
+      var deal = slot.round.deal;
+      var settled = M.settleBaccarat(deal, slot.bets, cfg.variant);
+      slot.history = (slot.history || []).concat([deal.outcome]).slice(-60);
+      slot.round = null;
+      busy = false;
+      F.settle(api, slot, settled.payout, deal.outcome);
+      render();
+    }
+
+    function deal() {
+      if (busy || slot.round || slot.handpay) return;
+      var wager = totalBet();
+      if (wager < 500) { api.toast('Minimum total bet is $5.00'); return; }
+      var msg = F.takeBet(api, slot, wager);
+      if (msg) { api.toast(msg); return; }
+      busy = true;
+      ensureShoe();
+      var deal = M.dealBaccarat(shoe);
+      slot.round = { deal: deal, wagered: wager, message: 'Dealing' };
+      slot.lastBets = Object.assign({}, slot.bets);
+      api.save(); render();
+      api.wait(500).then(function () {
+        if (!slot.round) { busy = false; return; }
+        var settled = M.settleBaccarat(deal, slot.bets, cfg.variant);
+        slot.history = (slot.history || []).concat([deal.outcome]).slice(-60);
+        var note = deal.outcome.toUpperCase() + ' ' + deal.playerTotal + '-' + deal.bankerTotal;
+        slot.round.message = note;
+        render();
+        api.wait(400).then(function () {
+          slot.round = null;
+          busy = false;
+          var kind = F.settle(api, slot, settled.payout, note);
+          render();
+          setStatus(note + ' · ' + api.money(settled.payout));
+          if (kind === 'handpay') F.openHandpay(api, slot, render);
+        });
+      });
+    }
+
+    F.$('stage').innerHTML = F.chrome(cfg.title);
+    render();
+    if (slot.handpay) F.openHandpay(api, slot, render);
+    return {
+      handleAct: function (act, el) {
+        if (act === 'chip') { slot.chip = +el.dataset.cents; F.sndChip(api); api.save(); render(); return true; }
+        if (act === 'bac-spot') {
+          if (slot.round) return true;
+          slot.bets = slot.bets || {};
+          slot.bets[el.dataset.id] = (slot.bets[el.dataset.id] || 0) + slot.chip;
+          F.sndChip(api); api.save(); render(); return true;
+        }
+        if (act === 'bac-clear') { slot.bets = {}; api.save(); render(); return true; }
+        if (act === 'bac-rebet') { slot.bets = Object.assign({}, slot.lastBets || {}); api.save(); render(); return true; }
+        if (act === 'bac-deal') { deal(); return true; }
+        if (act === 'help') { api.openSheet('<h2>' + cfg.title + '</h2><p>' + cfg.help + '</p>' + F.helpFoot(api)); return true; }
+        if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }
+        if (act === 'hp-ticket') { F.payHand(api, slot, 'ticket', render); return true; }
+        if (act === 'hp-cash') { F.payHand(api, slot, 'cash', render); return true; }
+        if (act === 'cash') { prepareCashOut(); return false; }
+        return false;
+      },
+      canLeave: canLeave,
+      prepareCashOut: prepareCashOut,
+      render: render,
+      shutdown: function () { var s = F.$('stage'); if (s) s.innerHTML = ''; }
+    };
+  }
+  window.VEBaccarat = { mountBaccarat: mountBaccarat };
+})();

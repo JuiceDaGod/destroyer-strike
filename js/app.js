@@ -550,8 +550,13 @@
       return st && (st.round || st.handpay);
     });
   }
+  function settleSeat() {
+    if (ctrl && ctrl.prepareCashOut) ctrl.prepareCashOut();
+  }
   function requestLeave() {
     if (!seated || !ctrl) { showLobby(); return; }
+    settleSeat();
+    if (S.games[seated] && S.games[seated].handpay) { refresh(); return; }
     if (!ctrl.canLeave()) { toast('Finish this round'); return; }
     if (S.games[seated].machine > 0) openLeave();
     else finishLeave();
@@ -785,8 +790,11 @@
     if (act === 'wallet') { sndClick(); openService(); return; }
     if (act === 'lobby') { requestLeave(); return; }
     if (act === 'cash') {
-      if (!seated || !S.games[seated] || S.games[seated].machine <= 0) return;
-      if (S.games[seated].round) return;
+      if (!seated || !S.games[seated]) return;
+      settleSeat();
+      refresh();
+      if (S.games[seated].handpay) return;
+      if (S.games[seated].machine <= 0) { toast('No credits to cash out'); return; }
       sndClick(); openCash(); return;
     }
     if (act === 'bill') { if (!seated) return; sndClick(); openBill(); return; }
@@ -985,6 +993,8 @@
         return;
       }
       if (!seated) return;
+      settleSeat();
+      if (S.games[seated] && S.games[seated].handpay) { refresh(); return; }
       if (ctrl && !ctrl.canLeave()) {
         history.pushState({ ve: 'game', id: seated }, '');
         toast('Finish this round');

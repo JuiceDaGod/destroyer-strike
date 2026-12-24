@@ -1,0 +1,131 @@
+(function () {
+  var M = window.CasinoMath;
+  var F = window.VEFloor;
+
+  VE.register({
+    id: 'casino-war',
+    name: 'Casino War',
+    note: 'War or surrender · Tie 10:1',
+    available: true,
+    order: 31,
+    fresh: function () { return F.freshBase({ ante: 0, tie: 0, lastAnte: 500 }); },
+    normalize: function (st) { return F.normalizeBase(st); },
+    mount: function (api) {
+      var slot = api.gs();
+      var busy = false;
+      var shoe = [];
+      function canLeave() { return !slot.round && !slot.handpay && !busy; }
+      function dealCard() { if (shoe.length < 10) shoe = M.makeShoe(6); return M.draw(shoe); }
+
+      function body() {
+        var r = slot.round;
+        var html = '<div class="floor-status" id="floorStatus"></div>';
+        html += '<div class="rules-strip">Higher card wins 1:1 · Tie: Go to War or Surrender half · Tie bet 10:1 · Second tie pays 2× war</div>';
+        html += '<div class="hand-lab">DEALER</div><div class="hand-row">' + F.cardHtml(r && r.dealer, 'lg') + (r && r.warD ? F.cardHtml(r.warD, 'lg') : '') + '</div>';
+        html += '<div class="hand-lab">PLAYER</div><div class="hand-row">' + F.cardHtml(r && r.player, 'lg') + (r && r.warP ? F.cardHtml(r.warP, 'lg') : '') + '</div>';
+        html += F.rackHtml(slot.chip);
+        html += '<div class="hand-lab">ANTE ' + api.money(slot.ante || 0) + ' · TIE ' + api.money(slot.tieBet || 0) + '</div>';
+        html += '<div class="felt-acts">'
+          + '<button type="button" class="btn" data-act="w-ante">ANTE</button>'
+          + '<button type="button" class="btn" data-act="w-tie">TIE BET</button>'
+          + '<button type="button" class="btn" data-act="w-clear">CLEAR</button>'
+          + '<button type="button" class="btn gold" data-act="w-deal">DEAL</button>'
+          + '</div>';
+        if (r && r.phase === 'war') {
+          html += '<div class="game-acts"><button type="button" class="btn gold" data-act="w-war">GO TO WAR</button>'
+            + '<button type="button" class="btn" data-act="w-surr">SURRENDER</button></div>';
+        }
+        return html;
+      }
+      function render() {
+        if (!F.$('floorBody')) return;
+        F.paintMeters(api, slot, (slot.ante || 0) + (slot.tieBet || 0), slot.lastWin);
+        F.$('floorBody').className = 'floor-body';
+        F.$('floorBody').innerHTML = body();
+        var st = F.$('floorStatus');
+        if (st) st.textContent = slot.round && slot.round.phase === 'war' ? 'WAR OR SURRENDER' : 'PLACE ANTE';
+      }
+      function finish(payout, note) {
+        slot.round = null;
+        busy = false;
+        var kind = F.settle(api, slot, payout, note);
+        render();
+        var st = F.$('floorStatus');
+        if (st) st.textContent = note + ' · ' + api.money(payout);
+        if (kind === 'handpay') F.openHandpay(api, slot, render);
+      }
+      function prepareCashOut() {
+        var r = slot.round;
+        if (!r) return;
+        if (r.phase === 'war') surrender();
+        else {
+          var first = M.settleWar(r.player, r.dealer, { ante: r.ante, tie: r.tie });
+          finish(first.payout, first.lines.join(' · '));
+        }
+      }
+
+      function deal() {
+        if (busy || slot.round || slot.handpay) return;
+        var ante = slot.ante || 0;
+        if (ante < 500) { api.toast('Minimum ante is $5.00'); return; }
+        var wager = ante + (slot.tieBet || 0);
+        var msg = F.takeBet(api, slot, wager);
+        if (msg) { api.toast(msg); return; }
+        busy = true;
+        var player = dealCard(), dealer = dealCard();
+        F.sndCard(api);
+        var first = M.settleWar(player, dealer, { ante: ante, tie: slot.tieBet || 0 });
+        slot.round = { player: player, dealer: dealer, ante: ante, tie: slot.tieBet || 0, phase: first.needWar ? 'war' : 'done', firstPay: first.payout };
+        api.save(); render();
+        if (!first.needWar) {
+          api.wait(300).then(function () { finish(first.payout, first.lines.join(' · ')); });
+        } else busy = false;
+      }
+      function goWar() {
+        var r = slot.round;
+        if (!r || r.phase !== 'war') return;
+        var msg = F.takeBet(api, slot, r.ante);
+        if (msg) { api.toast(msg); return; }
+        dealCard(); dealCard(); dealCard();
+        r.warP = dealCard();
+        r.warD = dealCard();
+        var s = M.settleWar(r.player, r.dealer, { ante: r.ante, tie: r.tie, war: r.ante }, r.warP, r.warD);
+        finish(s.payout, s.lines.join(' · '));
+      }
+      function surrender() {
+        var r = slot.round;
+        if (!r || r.phase !== 'war') return;
+        var s = M.settleWar(r.player, r.dealer, { ante: r.ante, tie: r.tie, surrender: true }, { r: 1, s: 0 }, { r: 1, s: 1 });
+        finish(s.payout, 'Surrender');
+      }
+
+      F.$('stage').innerHTML = F.chrome('CASINO WAR');
+      render();
+      if (slot.handpay) F.openHandpay(api, slot, render);
+      return {
+        handleAct: function (act, el) {
+          if (act === 'chip') { slot.chip = +el.dataset.cents; render(); return true; }
+          if (act === 'w-ante') { if (!slot.round) { slot.ante = (slot.ante || 0) + slot.chip; F.sndChip(api); render(); } return true; }
+          if (act === 'w-tie') { if (!slot.round) { slot.tieBet = (slot.tieBet || 0) + slot.chip; F.sndChip(api); render(); } return true; }
+          if (act === 'w-clear') { slot.ante = 0; slot.tieBet = 0; render(); return true; }
+          if (act === 'w-deal') { deal(); return true; }
+          if (act === 'w-war') { goWar(); return true; }
+          if (act === 'w-surr') { surrender(); return true; }
+          if (act === 'help') {
+            api.openSheet('<h2>CASINO WAR</h2><p>One card each. Higher card wins even money. On a tie, Go to War by matching the ante: three cards burn, then one more card each. War win pays 1:1 on the war bet and pushes the original. A second tie pays a 2× bonus on the war bet. Surrender returns half the ante. Optional Tie bet pays 10:1.</p>' + F.helpFoot(api));
+            return true;
+          }
+          if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }
+          if (act === 'hp-ticket') { F.payHand(api, slot, 'ticket', render); return true; }
+          if (act === 'hp-cash') { F.payHand(api, slot, 'cash', render); return true; }
+          if (act === 'cash') { prepareCashOut(); return false; }
+          return false;
+        },
+        canLeave: canLeave,
+        prepareCashOut: prepareCashOut,
+        render: render,
+        shutdown: function () { var s = F.$('stage'); if (s) s.innerHTML = ''; }
+      };
+    }
+  });
+})();
