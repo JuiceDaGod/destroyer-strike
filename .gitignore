@@ -1,0 +1,14 @@
+.gradle/
+**/build/
+android/.gradle/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/www/
+android/vegas-release.jks
+*.jks
+*.keystore
+VegasExperience.apk
+VegasExperience.apk.idsig
+VegasExperience-aligned.apk
+VegasExperience-stripped.apk
+.DS_Store

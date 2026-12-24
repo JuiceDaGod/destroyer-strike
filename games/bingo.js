@@ -29,17 +29,18 @@
       function body() {
         var html = '<div class="floor-status" id="floorStatus"></div>';
         html += '<div class="rules-strip">Line 2× · Four corners 6× · X 20× · Blackout 100× · Faster hits pay extra</div>';
-        html += '<div class="caller" id="caller">' + (slot.shown || []).slice(-12).map(function (n) { return '<i class="rnum green">' + letter(n) + '</i>'; }).join('') + '</div>';
-        html += '<div class="bingo-wrap">';
+        var stage = '<div class="caller" id="caller">' + (slot.shown || []).slice(-12).map(function (n) { return '<i class="rnum green">' + letter(n) + '</i>'; }).join('') + '</div>'
+          + '<div class="bingo-wrap">';
         (slot.cards.length ? slot.cards : []).forEach(function (card, i) {
-          html += cardHtml(card, slot.marks && slot.marks[i]);
+          stage += cardHtml(card, slot.marks && slot.marks[i]);
         });
-        html += '</div>';
-        html += '<div class="game-acts">'
+        stage += '</div>';
+        var panel = '<div class="game-acts">'
           + '<button type="button" class="btn" data-act="b-n">' + slot.cardsN + ' CARD' + (slot.cardsN > 1 ? 'S' : '') + '</button>'
           + '<button type="button" class="btn" data-act="b-stake">' + api.money(slot.stake) + ' / CARD</button>'
           + '<button type="button" class="btn gold" data-act="b-play">PLAY</button>'
           + '</div>';
+        html += F.splitPlay(stage, panel);
         return html;
       }
       function render() {

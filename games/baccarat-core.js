@@ -40,25 +40,26 @@
       var r = slot.round;
       var b = slot.bets || {};
       var html = '<div class="floor-status" id="floorStatus"></div><div class="rules-strip">' + cfg.rules + '</div>';
-      html += '<div class="hand-lab">PLAYER' + (r ? ' · ' + r.deal.playerTotal : '') + '</div><div class="hand-row">'
-        + (r ? r.deal.player.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null)) + '</div>';
-      html += '<div class="hand-lab">BANKER' + (r ? ' · ' + r.deal.bankerTotal : '') + '</div><div class="hand-row">'
-        + (r ? r.deal.banker.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null)) + '</div>';
-      html += roads();
-      html += F.rackHtml(slot.chip);
-      html += '<div class="game-acts">'
+      var stage = '<div class="hand-lab">PLAYER' + (r ? ' · ' + r.deal.playerTotal : '') + '</div><div class="hand-row">'
+        + (r ? r.deal.player.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null)) + '</div>'
+        + '<div class="hand-lab">BANKER' + (r ? ' · ' + r.deal.bankerTotal : '') + '</div><div class="hand-row">'
+        + (r ? r.deal.banker.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null)) + '</div>'
+        + roads();
+      var panel = F.rackHtml(slot.chip)
+        + '<div class="game-acts">'
         + spot('player', 'PLAYER 1:1', b.player)
         + spot('banker', cfg.bankerLabel, b.banker)
         + spot('tie', 'TIE 8:1', b.tie)
         + spot('playerPair', 'P PAIR 11:1', b.playerPair)
         + spot('bankerPair', 'B PAIR 11:1', b.bankerPair)
         + (cfg.super6 ? spot('super6', 'SUPER 6 12:1', b.super6) : '')
-        + '</div>';
-      html += '<div class="felt-acts">'
+        + '</div>'
+        + '<div class="felt-acts">'
         + '<button type="button" class="btn" data-act="bac-clear">CLEAR</button>'
         + '<button type="button" class="btn" data-act="bac-rebet">REBET</button>'
         + '<button type="button" class="btn gold" data-act="bac-deal">DEAL</button>'
         + '<button type="button" class="btn" data-act="help">RULES</button></div>';
+      html += F.splitPlay(stage, panel);
       return html;
     }
     function spot(id, label, amt) {

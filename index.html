@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Vegas">
-<meta name="description" content="Vegas Experience is a play-money casino floor with blackjack, roulette, craps, poker, keno, bingo, and Destroyer Strike.">
+<meta name="description" content="Vegas Experience is a play-money casino floor with blackjack, roulette, Cosmic Crash, Double Spin, craps, poker, keno, bingo, and Destroyer Strike.">
 <title>Vegas Experience</title>
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/floor.css">
@@ -168,6 +168,39 @@ button:not(:disabled) .lamp{background:#fff6d0;box-shadow:0 0 6px #fff}
 .attract .bulbs{animation-duration:.35s}
 .attract #status{animation:blink 1s steps(2) infinite}
 .rocket{position:absolute;width:14px;height:6px;border-radius:0 6px 6px 0;background:linear-gradient(#fff,#ffb000);box-shadow:0 0 8px #ffd36a}
+@media(min-width:768px){
+#lobby{gap:10px;padding:10px 18px 16px}
+.marquee{width:min(100%,920px);padding:6px 56px 8px}
+.marquee h1,.logo{font-size:20px}
+#floor{grid-template-columns:repeat(3,1fr);gap:12px;padding:4px 2px 16px}
+.tile{min-height:148px;padding:12px 10px;border-radius:16px}
+.tile .name{font-size:15px}
+.tile .note{font-size:12px}
+.tile .bal{font-size:13px}
+#wallet,#lobbyWallet{min-height:52px;font-size:14px;padding:10px 14px;border-radius:10px}
+#cabinet,.floor-cab{padding:8px 14px 10px;gap:8px}
+.floor-bank .btn{min-height:50px;font-size:14px}
+}
+@media(min-width:1024px){
+#lobby{padding:12px 24px 18px}
+.marquee{width:min(100%,1120px)}
+.marquee h1,.logo{font-size:22px}
+#floor{grid-template-columns:repeat(4,1fr);gap:14px}
+.tile{min-height:162px}
+.tile .name{font-size:16px}
+#stage{padding:0 8px}
+}
+@media(min-width:768px){
+#cabinet:not(.floor-cab) .bezel{padding:10px}
+#cabinet:not(.floor-cab) .glass{display:grid;grid-template-columns:1.15fr .85fr;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;align-items:stretch}
+#cabinet:not(.floor-cab) #status,#cabinet:not(.floor-cab) #legend{grid-column:1/-1}
+#cabinet:not(.floor-cab) .board-wrap{grid-column:1;grid-row:3;min-height:280px}
+#cabinet:not(.floor-cab) .dice-tube{grid-column:2;grid-row:3;align-self:center;margin:8px}
+#cabinet:not(.floor-cab) .place-bar{grid-column:2;grid-row:4}
+#cabinet:not(.floor-cab) .banner{grid-column:1/-1}
+#cabinet:not(.floor-cab) .deck{gap:8px}
+#cabinet:not(.floor-cab) .deck button{min-height:54px;font-size:13px}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -199,12 +232,16 @@ button:not(:disabled) .lamp{background:#fff6d0;box-shadow:0 0 6px #fff}
 <script src="js/floor.js"></script>
 <script src="games/blackjack-core.js"></script>
 <script src="games/blackjack.js"></script>
+<script src="games/blackjack-trainer.js"></script>
 <script src="games/free-bet-blackjack.js"></script>
 <script src="games/baccarat-core.js"></script>
 <script src="games/baccarat.js"></script>
 <script src="games/no-commission-baccarat.js"></script>
 <script src="games/roulette.js"></script>
+<script src="games/cosmic-crash.js"></script>
+<script src="games/double-spin-roulette.js"></script>
 <script src="games/bubble-craps.js"></script>
+<script src="games/crapless-craps.js"></script>
 <script src="games/video-poker.js"></script>
 <script src="games/keno.js"></script>
 <script src="games/bingo.js"></script>

@@ -65,20 +65,20 @@
 
       function body() {
         var html = '<div class="floor-status" id="floorStatus"></div>';
-        html += '<div class="rwheel' + (slot.european ? ' euro' : '') + '" id="rwheel" style="background:' + wheelPaint() + '"><i class="rball" id="rball"></i></div>';
-        html += '<div class="hand-lab">' + (slot.european ? 'EUROPEAN SINGLE ZERO' : 'AMERICAN DOUBLE ZERO') + '</div>';
-        html += hotcold();
-        html += F.rackHtml(slot.chip);
-        html += layout();
-        html += '<div class="felt-acts">'
+        var stage = '<div class="rwheel' + (slot.european ? ' euro' : '') + '" id="rwheel" style="background:' + wheelPaint() + '"><i class="rball" id="rball"></i></div>'
+          + '<div class="hand-lab">' + (slot.european ? 'EUROPEAN SINGLE ZERO' : 'AMERICAN DOUBLE ZERO') + '</div>'
+          + hotcold();
+        var panel = F.rackHtml(slot.chip) + layout()
+          + '<div class="felt-acts">'
           + '<button type="button" class="btn" data-act="r-repeat">REPEAT</button>'
           + '<button type="button" class="btn" data-act="r-double">2X</button>'
           + '<button type="button" class="btn" data-act="r-undo">UNDO</button>'
           + '<button type="button" class="btn" data-act="r-clear">CLEAR</button>'
           + '<button type="button" class="btn gold" data-act="r-spin">SPIN</button>'
           + '<button type="button" class="btn" data-act="r-euro">' + (slot.european ? 'AMERICAN' : 'EUROPEAN') + '</button>'
-          + '</div>';
-        html += '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Straight 35:1 · Split 17:1 · Street 11:1 · Corner 8:1 · Six 5:1</div>';
+          + '</div>'
+          + '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Straight 35:1 · Split 17:1 · Street 11:1 · Corner 8:1 · Six 5:1</div>';
+        html += F.splitPlay(stage, panel);
         return html;
       }
 
