@@ -1,4 +1,4 @@
-/* Destroyer Strike rules and missile pricing.
+/* Destroyer: Naval Strike rules and missile pricing.
    Works in the browser (window.DSMath) and in Node (module.exports). */
 (function (root, factory) {
   var api = factory();
@@ -6,30 +6,36 @@
   if (root) root.DSMath = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   var SIZES = [2, 3, 3, 4];
-  var NAMES = ['Patrol', 'Destroyer', 'Cruiser', 'Battleship'];
+  var NAMES = ['Patrol', 'Cruiser', 'Submarine', 'Battleship'];
   var CELLS = 36;
-  var FREE_MISSES = 4;
+  var FREE_MISSILES = 4;
+  var FREE_MISSES = FREE_MISSILES;
   var MAX_EXTRAS = 4;
-  /* Each bought missile is priced so its own expected extra prize is 92.5% of the price. */
-  var PURCHASE_RTP = 0.925;
-  var PAY = { p2: 6, d2: 3, d3: 9, b2: 2, b3: 9, b4: 25, f2: 10, f3: 40, f4: 500 };
+  /* Bought missiles return about 88 cents on the dollar: price = EV / 0.88. */
+  var PURCHASE_RTP = 0.88;
+  var PAY = {
+    p2: 3,
+    d2: 3, d3: 10,
+    b2: 3, b3: 4, b4: 40,
+    f2: 51, f3: 251, f4: 501
+  };
 
   function score(h) {
     var mult = 0;
     var sunk = 0;
     var lines = [];
     if (h[0] >= 2) { mult += PAY.p2; sunk++; lines.push('Patrol sunk ' + PAY.p2 + '×'); }
-    if (h[1] >= 3) { mult += PAY.d3; sunk++; lines.push('Destroyer sunk ' + PAY.d3 + '×'); }
-    else if (h[1] >= 2) { mult += PAY.d2; lines.push('Destroyer 2 hits ' + PAY.d2 + '×'); }
-    if (h[2] >= 3) { mult += PAY.d3; sunk++; lines.push('Cruiser sunk ' + PAY.d3 + '×'); }
-    else if (h[2] >= 2) { mult += PAY.d2; lines.push('Cruiser 2 hits ' + PAY.d2 + '×'); }
+    if (h[1] >= 3) { mult += PAY.d3; sunk++; lines.push('Cruiser sunk ' + PAY.d3 + '×'); }
+    else if (h[1] >= 2) { mult += PAY.d2; lines.push('Cruiser 2 hits ' + PAY.d2 + '×'); }
+    if (h[2] >= 3) { mult += PAY.d3; sunk++; lines.push('Submarine sunk ' + PAY.d3 + '×'); }
+    else if (h[2] >= 2) { mult += PAY.d2; lines.push('Submarine 2 hits ' + PAY.d2 + '×'); }
     if (h[3] >= 4) { mult += PAY.b4; sunk++; lines.push('Battleship sunk ' + PAY.b4 + '×'); }
     else if (h[3] >= 3) { mult += PAY.b3; lines.push('Battleship 3 hits ' + PAY.b3 + '×'); }
     else if (h[3] >= 2) { mult += PAY.b2; lines.push('Battleship 2 hits ' + PAY.b2 + '×'); }
     if (sunk >= 2) {
       var add = sunk === 2 ? PAY.f2 : sunk === 3 ? PAY.f3 : PAY.f4;
       mult += add;
-      lines.push((sunk === 4 ? 'Fleet jackpot ' : 'Fleet ' + sunk + ' sunk ') + add + '×');
+      lines.push((sunk === 4 ? 'Fleet cleared ' : sunk + ' ships sunk ') + '+' + add + '×');
     }
     return { mult: mult, sunk: sunk, lines: lines, jackpot: sunk === 4 };
   }
@@ -59,9 +65,10 @@
     return (B[0] + B[1] + B[2] + B[3]) - (A[0] + A[1] + A[2] + A[3]);
   });
 
-  /* ev[m][state] = expected multiplier after spending exactly m miss allowances, then stopping. */
+  /* ev[m][state] = expected multiplier after spending exactly m missiles
+     (a fresh hit replaces the missile, so the rack stays put) then stopping. */
   var ev = [multOf];
-  for (var m = 1; m <= FREE_MISSES + MAX_EXTRAS; m++) {
+  for (var m = 1; m <= FREE_MISSILES + MAX_EXTRAS; m++) {
     var cur = new Float64Array(N);
     for (var oi = 0; oi < order.length; oi++) {
       var st = order[oi];
@@ -88,10 +95,6 @@
     return ev[1][st] - ev[0][st];
   }
 
-  /* Net multiplier of up to `left` later purchases for a player who buys a missile
-     only when its extra prize exceeds the price. At this hold the price is above
-     the extra prize, so the player declines and the option is worth nothing.
-     Later missiles are quoted again from the board they actually face. */
   function optionNet(hits, left) {
     if (left <= 0) return 0;
     var extra = oneExtra(hits);
@@ -115,8 +118,8 @@
     var cents = Math.max(1, Math.round(raw));
     var step = denomCents | 0;
     if (step > 1) {
-      var lo = fair / 0.95;
-      var hi = fair / 0.90;
+      var lo = fair / 0.91;
+      var hi = fair / 0.85;
       var best = 0;
       var bestDist = Infinity;
       var start = Math.ceil((lo - 1e-9) / step) * step;
@@ -130,56 +133,127 @@
     return { cents: cents, evMult: evMult, fairCents: fair, alone: extra, option: later, raw: raw };
   }
 
+  function emptyGrid() {
+    var grid = [];
+    for (var r = 0; r < 6; r++) grid.push([null, null, null, null, null, null]);
+    return grid;
+  }
+
+  function shipCells(ship) {
+    var cells = [];
+    for (var k = 0; k < ship.size; k++) {
+      cells.push(ship.horiz ? [ship.r, ship.c + k] : [ship.r + k, ship.c]);
+    }
+    return cells;
+  }
+
+  function fits(grid, ship, ignoreId) {
+    var cells = shipCells(ship);
+    for (var i = 0; i < cells.length; i++) {
+      var r = cells[i][0], c = cells[i][1];
+      if (r < 0 || c < 0 || r > 5 || c > 5) return false;
+      var id = grid[r][c];
+      if (id !== null && id !== ignoreId) return false;
+    }
+    return true;
+  }
+
+  function paintFleet(fleet) {
+    var grid = emptyGrid();
+    for (var i = 0; i < fleet.length; i++) {
+      var cells = shipCells(fleet[i]);
+      for (var k = 0; k < cells.length; k++) grid[cells[k][0]][cells[k][1]] = fleet[i].id;
+    }
+    return grid;
+  }
+
+  function defaultFleet() {
+    return [
+      { id: 0, size: 2, r: 0, c: 0, horiz: true },
+      { id: 1, size: 3, r: 1, c: 0, horiz: true },
+      { id: 2, size: 3, r: 2, c: 0, horiz: true },
+      { id: 3, size: 4, r: 3, c: 0, horiz: true }
+    ];
+  }
+
+  function fleetFromGrid(grid) {
+    var fleet = [];
+    for (var id = 0; id < 4; id++) {
+      var cells = [];
+      for (var r = 0; r < 6; r++) for (var c = 0; c < 6; c++) if (grid[r][c] === id) cells.push([r, c]);
+      if (cells.length !== SIZES[id]) return null;
+      cells.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+      var horiz = cells[0][0] === cells[cells.length - 1][0];
+      fleet.push({ id: id, size: SIZES[id], r: cells[0][0], c: cells[0][1], horiz: horiz });
+    }
+    return fleet;
+  }
+
+  function validFleet(fleet) {
+    if (!fleet || fleet.length !== 4) return false;
+    var grid = emptyGrid();
+    for (var i = 0; i < 4; i++) {
+      var ship = fleet[i];
+      if (!ship || ship.id !== i || ship.size !== SIZES[i]) return false;
+      if (!fits(grid, ship, null)) return false;
+      var cells = shipCells(ship);
+      for (var k = 0; k < cells.length; k++) grid[cells[k][0]][cells[k][1]] = ship.id;
+    }
+    return true;
+  }
+
   function dealFleet() {
-    for (var attempt = 0; attempt < 40; attempt++) {
-      var grid = [];
-      for (var r = 0; r < 6; r++) {
-        var row = [null, null, null, null, null, null];
-        grid.push(row);
-      }
-      var ships = [];
+    for (var attempt = 0; attempt < 80; attempt++) {
+      var fleet = [];
+      var grid = emptyGrid();
       var okAll = true;
       for (var id = 0; id < 4; id++) {
         var size = SIZES[id];
         var placed = false;
         for (var t = 0; t < 80 && !placed; t++) {
-          var horiz = Math.random() < 0.5;
-          var r0 = (Math.random() * (horiz ? 6 : 7 - size)) | 0;
-          var c0 = (Math.random() * (horiz ? 7 - size : 6)) | 0;
-          var cells = [];
-          var ok = true;
-          for (var k = 0; k < size; k++) {
-            var rr = horiz ? r0 : r0 + k;
-            var cc = horiz ? c0 + k : c0;
-            if (grid[rr][cc] !== null) { ok = false; break; }
-            cells.push([rr, cc]);
-          }
-          if (!ok) continue;
+          var ship = {
+            id: id,
+            size: size,
+            horiz: Math.random() < 0.5,
+            r: 0,
+            c: 0
+          };
+          ship.r = (Math.random() * (ship.horiz ? 6 : 7 - size)) | 0;
+          ship.c = (Math.random() * (ship.horiz ? 7 - size : 6)) | 0;
+          if (!fits(grid, ship, null)) continue;
+          var cells = shipCells(ship);
           for (var n = 0; n < cells.length; n++) grid[cells[n][0]][cells[n][1]] = id;
-          ships.push({ size: size, hits: 0 });
+          fleet.push(ship);
           placed = true;
         }
         if (!placed) { okAll = false; break; }
       }
-      if (okAll) return { grid: grid, ships: ships };
+      if (okAll) {
+        return {
+          fleet: fleet,
+          grid: grid,
+          ships: SIZES.map(function (size) { return { size: size, hits: 0 }; })
+        };
+      }
     }
-    var fallback = [];
-    for (var y = 0; y < 6; y++) fallback.push([null, null, null, null, null, null]);
-    var plan = [[0, 0, 0, 1], [1, 1, 0, 1], [2, 2, 0, 1], [3, 3, 0, 1]];
-    for (var p = 0; p < plan.length; p++) {
-      var idp = plan[p][0], rp = plan[p][1], cp = plan[p][2];
-      for (var u = 0; u < SIZES[idp]; u++) fallback[rp][cp + u] = idp;
-    }
+    var fallback = defaultFleet();
     return {
-      grid: fallback,
+      fleet: fallback,
+      grid: paintFleet(fallback),
       ships: SIZES.map(function (size) { return { size: size, hits: 0 }; })
     };
+  }
+
+  function rollDice(rng) {
+    rng = rng || Math.random;
+    return { r: (rng() * 6) | 0, c: (rng() * 6) | 0 };
   }
 
   return {
     SIZES: SIZES,
     NAMES: NAMES,
     CELLS: CELLS,
+    FREE_MISSILES: FREE_MISSILES,
     FREE_MISSES: FREE_MISSES,
     MAX_EXTRAS: MAX_EXTRAS,
     PURCHASE_RTP: PURCHASE_RTP,
@@ -188,8 +262,16 @@
     oneExtra: oneExtra,
     optionNet: optionNet,
     quote: quote,
+    emptyGrid: emptyGrid,
+    shipCells: shipCells,
+    fits: fits,
+    paintFleet: paintFleet,
+    defaultFleet: defaultFleet,
+    fleetFromGrid: fleetFromGrid,
+    validFleet: validFleet,
     dealFleet: dealFleet,
+    rollDice: rollDice,
     clearMult: PAY.p2 + PAY.d3 + PAY.d3 + PAY.b4 + PAY.f4,
-    baseEv: ev[FREE_MISSES][0]
+    baseEv: ev[FREE_MISSILES][0]
   };
 });

@@ -1,0 +1,124 @@
+(function () {
+  var M = window.CasinoMath;
+  var F = window.VEFloor;
+  var SPOTS = [
+    { id: 1, label: '$1  1:1' },
+    { id: 2, label: '$2  2:1' },
+    { id: 5, label: '$5  5:1' },
+    { id: 10, label: '$10  10:1' },
+    { id: 20, label: '$20  20:1' },
+    { id: 'joker', label: 'JOKER 40:1' },
+    { id: 'logo', label: 'LOGO 40:1' }
+  ];
+
+  VE.register({
+    id: 'big-six',
+    name: 'Big Six',
+    note: 'Money wheel · Joker 40:1',
+    available: true,
+    order: 30,
+    fresh: function () { return F.freshBase({ bets: {}, lastBets: {} }); },
+    normalize: function (st) { return F.normalizeBase(st, function (s) { s.bets = s.bets || {}; }); },
+    mount: function (api) {
+      var slot = api.gs();
+      var busy = false;
+      function canLeave() { return !slot.round && !slot.handpay && !busy; }
+      function total() {
+        return SPOTS.reduce(function (a, s) { return a + (slot.bets[s.id] || 0); }, 0);
+      }
+      function body() {
+        var html = '<div class="floor-status" id="floorStatus"></div>';
+        html += '<div class="rules-strip">54 stops · $1×24 · $2×15 · $5×7 · $10×4 · $20×2 · Joker · Logo</div>';
+        html += '<div class="sixwheel" id="sixwheel"></div>';
+        html += '<div class="hand-lab" id="sixLand">' + (slot.lastLand != null ? String(M.BIG_SIX[slot.lastLand]).toUpperCase() : 'SPIN THE WHEEL') + '</div>';
+        html += F.rackHtml(slot.chip);
+        html += '<div class="game-acts">' + SPOTS.map(function (s) {
+          return '<button type="button" class="bet-spot' + (slot.bets[s.id] ? ' on' : '') + '" data-act="six-spot" data-id="' + s.id + '">' + s.label + '<br>' + api.money(slot.bets[s.id] || 0) + '</button>';
+        }).join('') + '</div>';
+        html += '<div class="felt-acts"><button type="button" class="btn" data-act="six-clear">CLEAR</button>'
+          + '<button type="button" class="btn" data-act="six-rebet">REBET</button>'
+          + '<button type="button" class="btn gold" data-act="six-spin">SPIN</button></div>';
+        return html;
+      }
+      function render() {
+        if (!F.$('floorBody')) return;
+        F.paintMeters(api, slot, total(), slot.lastWin);
+        F.$('floorBody').className = 'floor-body felt-red';
+        F.$('floorBody').innerHTML = body();
+        var st = F.$('floorStatus');
+        if (st) st.textContent = slot.round ? 'WHEEL SPINNING' : 'PLACE A BET';
+      }
+      function prepareCashOut() {
+        if (!slot.round) return;
+        var index = slot.round.index;
+        var pay = 0;
+        SPOTS.forEach(function (s) { pay += M.bigSixPay(s.id, index, slot.bets[s.id] || 0); });
+        slot.lastLand = index;
+        slot.round = null;
+        busy = false;
+        F.settle(api, slot, pay, 'Big Six ' + M.BIG_SIX[index]);
+        render();
+      }
+
+      function spin() {
+        if (busy || slot.round || slot.handpay) return;
+        var wager = total();
+        if (wager < 100) { api.toast('Minimum bet is $1.00'); return; }
+        var msg = F.takeBet(api, slot, wager);
+        if (msg) { api.toast(msg); return; }
+        busy = true;
+        slot.lastBets = Object.assign({}, slot.bets);
+        var index = M.spinBigSix();
+        slot.round = { index: index };
+        api.save(); render();
+        var ticks = api.FAST ? 2 : 18;
+        var i = 0;
+        var tick = function () {
+          if (i++ < ticks) { F.sndWheel(api); api.wait(40 + i * 8).then(tick); return; }
+          var pay = 0;
+          SPOTS.forEach(function (s) { pay += M.bigSixPay(s.id, index, slot.bets[s.id] || 0); });
+          slot.lastLand = index;
+          slot.round = null;
+          busy = false;
+          var kind = F.settle(api, slot, pay, 'Big Six ' + M.BIG_SIX[index]);
+          render();
+          var st = F.$('floorStatus');
+          if (st) st.textContent = String(M.BIG_SIX[index]).toUpperCase() + ' · ' + api.money(pay);
+          if (kind === 'handpay') F.openHandpay(api, slot, render);
+        };
+        tick();
+      }
+
+      F.$('stage').innerHTML = F.chrome('BIG SIX');
+      render();
+      if (slot.handpay) F.openHandpay(api, slot, render);
+      return {
+        handleAct: function (act, el) {
+          if (act === 'chip') { slot.chip = +el.dataset.cents; render(); return true; }
+          if (act === 'six-spot') {
+            if (slot.round) return true;
+            var id = el.dataset.id === 'joker' || el.dataset.id === 'logo' ? el.dataset.id : +el.dataset.id;
+            slot.bets[id] = (slot.bets[id] || 0) + slot.chip;
+            F.sndChip(api); api.save(); render(); return true;
+          }
+          if (act === 'six-clear') { slot.bets = {}; api.save(); render(); return true; }
+          if (act === 'six-rebet') { slot.bets = Object.assign({}, slot.lastBets || {}); api.save(); render(); return true; }
+          if (act === 'six-spin') { spin(); return true; }
+          if (act === 'help') {
+            api.openSheet('<h2>BIG SIX</h2><p>Classic money wheel with 54 stops. Bet $1, $2, $5, $10, $20, Joker, or Logo. Matching spots pay 1:1 through 20:1. Joker and Logo pay 40:1.</p>' + F.helpFoot(api));
+            return true;
+          }
+          if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }
+          if (act === 'hp-ticket') { F.payHand(api, slot, 'ticket', render); return true; }
+          if (act === 'hp-cash') { F.payHand(api, slot, 'cash', render); return true; }
+          if (act === 'cash') { prepareCashOut(); return false; }
+          return false;
+        },
+        canLeave: canLeave,
+        prepareCashOut: prepareCashOut,
+        render: render,
+        shutdown: function () { var s = F.$('stage'); if (s) s.innerHTML = ''; }
+      };
+    }
+  });
+})();

@@ -9,9 +9,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Vegas">
-<meta name="description" content="Vegas Experience is a play-money casino floor. Destroyer Strike is the open table.">
+<meta name="description" content="Vegas Experience is a play-money casino floor with blackjack, roulette, craps, poker, keno, bingo, and Destroyer Strike.">
 <title>Vegas Experience</title>
 <link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/floor.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23140810' width='32' height='32' rx='6'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23e8bc54' stroke-width='2'/%3E%3Ctext x='16' y='20' text-anchor='middle' font-size='12' font-family='sans-serif' font-weight='700' fill='%23ffe7a0'%3EVE%3C/text%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -69,6 +70,13 @@ button{cursor:pointer}
 .co{display:grid;place-items:center;font-size:9px;color:#7fb4c8;font-weight:700}
 .cell{border-radius:4px;background:#0c4e68;min-width:0;min-height:0;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),inset 0 5px 6px rgba(255,255,255,.05)}
 .cell.s0{background:#1c86bf}.cell.s1{background:#1c9a62}.cell.s2{background:#c88814}.cell.s3{background:#c43d68}
+.cell.sel{box-shadow:inset 0 0 0 2px #fff6c8,0 0 8px rgba(255,230,140,.8)}
+#legend span.pick{outline:1px solid #ffe7a0;border-radius:4px}
+.dice-tube{position:relative;z-index:5;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;margin:2px 18px;border-radius:999px;background:linear-gradient(180deg,rgba(220,240,255,.22),rgba(20,40,60,.35));border:2px solid rgba(210,235,255,.55);box-shadow:inset 0 0 16px rgba(180,220,255,.25),0 0 10px rgba(120,190,255,.2)}
+.tube-glass{position:absolute;inset:3px;border-radius:999px;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.28),transparent 36%,transparent 64%,rgba(255,255,255,.08))}
+.place-bar{position:relative;z-index:5;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.place-bar .btn{min-height:40px}
+.place-bar[hidden]{display:none!important}
 .cell.hit:after,.cell.sunk:after{content:"";position:absolute;inset:15%;background:radial-gradient(circle,#fff 0 12%,#ffd15a 30%,#ff4a1a 58%,transparent 72%);border-radius:50%}
 .cell.sunk{background:#4a0c0c!important;box-shadow:inset 0 0 8px #ff2a00,0 0 8px rgba(255,60,0,.45)}
 .cell.miss:after{content:"";position:absolute;inset:20%;border:2px solid rgba(220,245,255,.85);border-radius:50%;box-shadow:0 0 6px rgba(180,230,255,.75)}
@@ -187,6 +195,22 @@ button:not(:disabled) .lamp{background:#fff6d0;box-shadow:0 0 6px #fff}
 <script src="js/ve.js"></script>
 <script src="games/destroyer-math.js"></script>
 <script src="games/destroyer-strike.js"></script>
+<script src="games/casino-math.js"></script>
+<script src="js/floor.js"></script>
+<script src="games/blackjack-core.js"></script>
+<script src="games/blackjack.js"></script>
+<script src="games/free-bet-blackjack.js"></script>
+<script src="games/baccarat-core.js"></script>
+<script src="games/baccarat.js"></script>
+<script src="games/no-commission-baccarat.js"></script>
+<script src="games/roulette.js"></script>
+<script src="games/bubble-craps.js"></script>
+<script src="games/video-poker.js"></script>
+<script src="games/keno.js"></script>
+<script src="games/bingo.js"></script>
+<script src="games/big-six.js"></script>
+<script src="games/casino-war.js"></script>
+<script src="games/three-card-poker.js"></script>
 <script src="js/upcoming.js"></script>
 <script src="js/app.js"></script>
 </body>

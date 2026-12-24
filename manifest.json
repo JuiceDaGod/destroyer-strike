@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Vegas Experience",
   "short_name": "Vegas",
-  "description": "A play-money casino floor on this phone. Destroyer Strike is open. Other tables are coming soon.",
+  "description": "A play-money casino floor on this phone. Blackjack, roulette, craps, poker, keno, bingo, and Destroyer Strike share one wallet.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

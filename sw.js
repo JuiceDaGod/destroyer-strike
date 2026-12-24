@@ -1,15 +1,32 @@
-const CACHE = 'vegas-experience-v3';
+const CACHE = 'vegas-experience-v5';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './css/floor.css',
   './js/ve.js',
   './js/upcoming.js',
+  './js/floor.js',
   './js/app.js',
   './games/destroyer-math.js',
-  './games/destroyer-strike.js'
+  './games/destroyer-strike.js',
+  './games/casino-math.js',
+  './games/blackjack-core.js',
+  './games/blackjack.js',
+  './games/free-bet-blackjack.js',
+  './games/baccarat-core.js',
+  './games/baccarat.js',
+  './games/no-commission-baccarat.js',
+  './games/roulette.js',
+  './games/bubble-craps.js',
+  './games/video-poker.js',
+  './games/keno.js',
+  './games/bingo.js',
+  './games/big-six.js',
+  './games/casino-war.js',
+  './games/three-card-poker.js'
 ];
 
 self.addEventListener('install', (event) => {
