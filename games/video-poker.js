@@ -64,18 +64,22 @@
           + '<button type="button" class="btn" data-act="vp-den">' + api.money(slot.denom) + '</button>'
           + '<button type="button" class="btn" data-act="vp-coin">BET ' + slot.coins + '</button>'
           + '</div>'
-          + '<div class="felt-acts">'
+          + '<div class="bet-spot' + (betCents() ? ' on' : '') + '"><span class="spot-lab">WAGER</span>' + F.betChip(betCents()) + '</div>';
+        html += F.splitPlay(stage, panel);
+        return html;
+      }
+      function actions() {
+        return '<div class="felt-acts">'
           + '<button type="button" class="btn gold" data-act="vp-deal">' + (slot.round ? 'DRAW' : 'DEAL') + '</button>'
           + '<button type="button" class="btn" data-act="vp-max">MAX BET</button>'
           + '</div>';
-        html += F.splitPlay(stage, panel);
-        return html;
       }
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, betCents(), slot.lastWin);
         F.$('floorBody').className = 'floor-body navy vp-cab';
         F.$('floorBody').innerHTML = body();
+        F.setActions(actions());
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round ? 'HOLD AND DRAW' : (slot.machine < betCents() ? 'INSERT MONEY' : 'DEAL');
       }
@@ -108,11 +112,17 @@
         slot.lastHand = hand;
         slot.round = null;
         busy = false;
-        var kind = F.settle(api, slot, pay, (LABELS[hand] || 'No win') + ' ' + credits + ' cr');
-        render();
+        var wagered = betCents();
+        var title = pay > 0 ? ((LABELS[hand] || 'WIN').toUpperCase() + '! +' + api.money(pay)) : 'NO WIN — HOUSE WINS';
+        F.finishRound(api, slot, {
+          payout: pay,
+          wagered: wagered,
+          title: title,
+          detail: (LABELS[hand] || 'No winning hand') + ' · ' + api.money(pay),
+          note: (LABELS[hand] || 'No win') + ' ' + credits + ' cr'
+        }, render);
         var st = F.$('floorStatus');
         if (st) st.textContent = (LABELS[hand] || 'NO WIN') + (pay ? ' · ' + api.money(pay) : '');
-        if (kind === 'handpay') F.openHandpay(api, slot, render);
       }
 
       F.$('stage').innerHTML = F.chrome('VIDEO POKER');

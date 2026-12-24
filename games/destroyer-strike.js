@@ -33,7 +33,7 @@
       + '</div>'
       + '<div class="meters">'
       + '<div><span>CREDITS</span><b id="mCred">0</b><small id="mCredDol">$0.00</small></div>'
-      + '<div><span>BET</span><b id="mBet">0</b><small id="mBetDol">$0.00</small></div>'
+      + '<div class="ds-bet-meter"><span>BET</span><b id="mBet">0</b><small id="mBetDol">$0.00</small><i class="bet-chip c500" id="dsBetChip">BET</i></div>'
       + '<div><span>WIN</span><b id="mWin">$0.00</b><small id="mWinDol">last pay</small></div>'
       + '</div></div>'
       + '<div class="deck">'
@@ -63,8 +63,10 @@
     st.lastWin = num(st.lastWin);
     st.lastHits = Array.isArray(st.lastHits) ? st.lastHits : [];
     st.lastRolls = Array.isArray(st.lastRolls) ? st.lastRolls : [];
-    if (!M.validFleet(st.fleet)) {
+    if (!M.placedFleet(st.fleet)) {
       st.fleet = (st.lastGrid && M.fleetFromGrid(st.lastGrid)) || M.dealFleet().fleet;
+    } else {
+      st.fleet = st.fleet.map(function (ship) { return M.clampShip(ship); });
     }
     st.selected = Math.max(0, Math.min(3, num(st.selected) || 0));
     if (st.round && (!st.round.grid || !st.round.ships)) st.round = null;
@@ -125,9 +127,11 @@
       function hitsOf(ships) { return ships.map(function (s) { return s.hits; }); }
       function setStatus(msg) { var el = $('status'); if (el) el.textContent = msg; }
       function idleStatus() {
-        if (!M.validFleet(slot.fleet)) return 'PLACE YOUR FLEET';
+        if (!M.placedFleet(slot.fleet)) return 'PLACE YOUR FLEET';
+        if (M.overlapKeys(slot.fleet).length) return 'Ships overlap — separate them before starting';
         return slot.machine < minBetCents() ? 'INSERT MONEY' : 'PLACE SHIPS · PRESS PLAY';
       }
+      function fleetReady() { return M.validFleet(slot.fleet); }
       function placing() { return !slot.round && !slot.handpay && !celebrating; }
       function canLeave() {
         return !slot.handpay && !celebrating && !busy && !resolving && !firingLock;
@@ -163,6 +167,7 @@
       }
       function paintBoard() {
         var g = currentGrid();
+        var occ = placing() ? M.occupancy(slot.fleet) : null;
         var ships = (slot.round && slot.round.ships) || slot.lastShips;
         var hits = {};
         var rolls = {};
@@ -170,14 +175,16 @@
         ((slot.round && slot.round.rolls) || slot.lastRolls || []).forEach(function (k) { rolls[k] = 1; });
         document.querySelectorAll('#board .cell').forEach(function (el) {
           var r = +el.dataset.r, c = +el.dataset.c;
-          var id = g ? g[r][c] : null;
+          var ids = occ ? occ[r][c] : null;
+          var id = ids && ids.length ? ids[ids.length - 1] : (g ? g[r][c] : null);
           var key = r + ',' + c;
           el.className = 'cell';
           el.style.borderRadius = '';
-          if (g && id !== null && id !== undefined) {
+          if (id !== null && id !== undefined) {
             el.classList.add('s' + id);
             el.style.borderRadius = radiusFor(g, r, c, id);
-            if (placing() && id === slot.selected) el.classList.add('sel');
+            if (placing() && ids && ids.indexOf(slot.selected) !== -1) el.classList.add('sel');
+            if (placing() && ids && ids.length > 1) el.classList.add('overlap');
             var ship = ships && ships[id];
             if (slot.round && ship && ship.hits >= ship.size) el.classList.add('sunk');
             else if (slot.round && hits[key]) el.classList.add('hit');
@@ -209,6 +216,10 @@
         $('mCredDol').textContent = api.money(slot.machine);
         fit($('mBet'), bet.toLocaleString('en-US'));
         $('mBetDol').textContent = api.money(bet * slot.denom);
+        if ($('dsBetChip')) {
+          $('dsBetChip').textContent = api.money(bet * slot.denom);
+          $('dsBetChip').hidden = !(bet > 0);
+        }
         $('mWin').textContent = api.money(winShown);
         $('denomL').textContent = d.label;
         $('msl').textContent = slot.round ? String(slot.round.missiles) : String(M.FREE_MISSILES);
@@ -227,7 +238,8 @@
         $('bet').disabled = !idle;
         $('denom').disabled = !idle;
         var buyOk = slot.round && slot.round.phase === 'buy' && slot.machine >= slot.round.priceCents;
-        $('play').disabled = !!(slot.handpay || (slot.round && slot.round.phase === 'buy' && !buyOk) || (!slot.round && !celebrating && (slot.machine < bet * slot.denom || !M.validFleet(slot.fleet))));
+        $('play').disabled = !!(slot.handpay || (slot.round && slot.round.phase === 'buy' && !buyOk) || (!slot.round && !celebrating && (slot.machine < bet * slot.denom || !fleetReady())));
+        if (placing()) setStatus(idleStatus());
         $('rapid').disabled = !(slot.round && slot.round.phase === 'firing' && slot.round.missiles > 0 && !slot.handpay);
         $('cash').disabled = !!(slot.handpay || celebrating);
         $('bill').disabled = !!(slot.handpay || celebrating || busy);
@@ -282,21 +294,21 @@
 
       function tryMove(id, r, c, horiz) {
         var ship = slot.fleet[id];
-        var next = { id: ship.id, size: ship.size, r: r, c: c, horiz: horiz };
-        var grid = M.emptyGrid();
-        slot.fleet.forEach(function (s) {
-          if (s.id === id) return;
-          M.shipCells(s).forEach(function (cell) { grid[cell[0]][cell[1]] = s.id; });
-        });
-        if (!M.fits(grid, next, null)) return false;
-        slot.fleet[id] = next;
+        if (!ship) return false;
+        slot.fleet[id] = M.clampShip({ id: ship.id, size: ship.size, r: r, c: c, horiz: horiz });
         slot.lastGrid = M.paintFleet(slot.fleet);
         return true;
+      }
+      function shipOnCell(r, c) {
+        var ids = M.occupancy(slot.fleet)[r][c];
+        if (!ids.length) return null;
+        if (ids.indexOf(slot.selected) !== -1) return slot.selected;
+        return ids[ids.length - 1];
       }
 
       function beginRound() {
         if (slot.round || slot.handpay || celebrating || busy) return;
-        if (!M.validFleet(slot.fleet)) { setStatus('PLACE ALL FOUR SHIPS'); return; }
+        if (!fleetReady()) { setStatus(idleStatus()); return; }
         busy = true;
         var bet = betCredits();
         var betCents = bet * slot.denom;
@@ -336,7 +348,7 @@
         diceLock = true;
         var L = $('dieL'), N = $('dieN');
         L.classList.add('rolling'); N.classList.add('rolling');
-        var steps = api.FAST || api.REDUCE ? 1 : 7;
+        var steps = api.FAST ? 1 : 10;
         var chain = Promise.resolve();
         for (var i = 0; i < steps; i++) {
           (function (i) {
@@ -344,7 +356,7 @@
               L.textContent = 'ABCDEF'[(Math.random() * 6) | 0];
               N.textContent = String(1 + ((Math.random() * 6) | 0));
               api.sndTick();
-              return api.wait(28 + i * 16);
+              return api.wait(70 + i * 12);
             });
           })(i);
         }
@@ -493,7 +505,15 @@
           resolving = false;
           busy = false;
           render();
-          openHandpay();
+          if (window.VEFloor) {
+            window.VEFloor.announce(api, slot, {
+              title: 'YOU WIN! +' + api.money(pay),
+              detail: sc.mult + '× · hand pay ' + api.money(pay),
+              payout: pay,
+              wagered: round.betCents,
+              tone: 'win'
+            }, render);
+          } else openHandpay();
           return Promise.resolve();
         }
         slot.machine += pay;
@@ -508,7 +528,16 @@
           render();
           return Promise.resolve();
         }
-        return celebrate(pay, sc);
+        return celebrate(pay, sc).then(function () {
+          if (!window.VEFloor) return;
+          window.VEFloor.announce(api, slot, {
+            title: pay > 0 ? 'YOU WIN! +' + api.money(pay) : 'NO WIN — HOUSE WINS',
+            detail: (sc.mult || 0) + '× · paid ' + api.money(pay),
+            payout: pay,
+            wagered: round.betCents,
+            tone: pay > 0 ? 'win' : 'lose'
+          }, render);
+        });
       }
       function offerOrFinish(sc) {
         var round = slot.round;
@@ -670,7 +699,7 @@
         api.closeTop();
       }
       function openHelp() {
-        api.openSheet('<h2>DESTROYER: NAVAL STRIKE</h2><p>Place one 2-square Patrol, two 3-square ships (Cruiser and Submarine), and one 4-square Battleship on the 6×6 sea. Ships may touch but cannot overlap. FIRE rolls the red A–F die and the white 1–6 die. The same square can roll again.</p>'
+        api.openSheet('<h2>DESTROYER: NAVAL STRIKE</h2><p>Place one 2-square Patrol, two 3-square ships (Cruiser and Submarine), and one 4-square Battleship on the 6×6 sea. Ships may touch. While you rearrange, ships may overlap for a moment; Play stays locked until every ship sits cleanly with no overlap. FIRE rolls the red A–F die and the white 1–6 die. The same square can roll again.</p>'
           + '<ul><li>A battle starts with 4 missiles. A hit on a fresh ship square marks it and reloads that missile.</li>'
           + '<li>Open water, or a square already hit, spends one missile.</li>'
           + '<li>RAPID fires every missile left on the rack.</li>'
@@ -714,7 +743,7 @@
         if (act === 'rotate') {
           if (!placing()) return true;
           var ship = slot.fleet[slot.selected];
-          if (!tryMove(slot.selected, ship.r, ship.c, !ship.horiz)) api.toast('That rotation does not fit');
+          tryMove(slot.selected, ship.r, ship.c, !ship.horiz);
           api.save(); render(); return true;
         }
         if (act === 'pick-ship') {
@@ -734,6 +763,12 @@
         var play = $('play');
         play.addEventListener('pointerup', function () { onPlayTap(); });
         play.addEventListener('click', function (e) { e.preventDefault(); });
+        var banner = $('banner');
+        if (banner) {
+          banner.addEventListener('pointerup', function () {
+            if (slot.round && slot.round.phase === 'buy' && !resolving && !busy) resolveRound();
+          });
+        }
       }
       function bindBoard() {
         var board = $('board');
@@ -742,7 +777,7 @@
           var cell = e.target.closest('.cell');
           if (!cell) return;
           var r = +cell.dataset.r, c = +cell.dataset.c;
-          var id = currentGrid()[r][c];
+          var id = shipOnCell(r, c);
           if (id !== null && id !== undefined) slot.selected = id;
           drag = { id: slot.selected, r: r, c: c };
           try { board.setPointerCapture(e.pointerId); } catch (err) {}

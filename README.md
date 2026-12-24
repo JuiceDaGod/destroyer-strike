@@ -16,7 +16,7 @@ An installed copy reads the old `destroyer-strike-v1` save, copies pocket, ticke
 
 ## Destroyer Strike
 
-This cabinet follows Interblock **Destroyer: Naval Strike**. Place one 2-square Patrol, two 3-square ships (Cruiser and Submarine), and one 4-square Battleship on a 6×6 sea. Ships may touch and cannot overlap. Randomize places a legal fleet in one tap, and the layout stays for the next battle.
+This cabinet follows Interblock **Destroyer: Naval Strike**. Place one 2-square Patrol, two 3-square ships (Cruiser and Submarine), and one 4-square Battleship on a 6×6 sea. Ships may touch. While you rearrange, a ship may overlap another; overlapping squares light up and Play stays locked until the fleet sits cleanly. Randomize places a legal fleet in one tap, and the layout stays for the next battle.
 
 FIRE rolls two dice in a clear tube: a red die lettered A–F and a white die numbered 1–6. RAPID empties the rack. The same square can roll more than once.
 
@@ -62,12 +62,14 @@ That is the real machine's bought-missile price: about 1.136 times the missile's
 
 Denominations are 1¢, 5¢, 25¢, $1, and $5. A prize of $2,000 or more on one game locks the machine for a hand pay: credits, a ticket, or cash to the pocket. The ATM dispenses any amount and records a $5.99 fee without taking it out of the cash. The marker covers up to $2,500 at 4%. The fee is recorded, and the principal is the debt. Ending a session keeps tickets, machine credits, and any unpaid marker.
 
-The service worker cache is `vegas-experience-v6`, so an installed copy picks up this floor.
+The service worker cache is `vegas-experience-v8`, so an installed copy picks up this floor.
 
 `node sim/games-test.js` checks the table-game rules, payouts, Push 22, third-card baccarat, Cosmic Crash lock-in vs crash 25:1, Double Spin bonus 11:1 and concentric double wins, Crapless Craps points on 2/3/11/12, Blackjack Trainer basic strategy, and the $2,000 hand-pay threshold.
+
+`node sim/ui-audit.js` opens the lobby and every game at phone and tablet sizes, checks scrolling, chips, and that a round can finish.
 
 Blackjack Trainer is a practice tile. It never touches pocket cash, machine credits, tickets, or the marker.
 
 ## Android
 
-`android/sync-www.sh` copies the web floor into the Android WebView assets. `android/sign-release.sh` builds a signed `VegasExperience.apk` for phones and tablets. The GitHub workflow `.github/workflows/build-apk.yml` can rebuild that APK on push or tag. The installed app plays offline, keeps the WebView alive across rotation, and uses the Back button to return from a game to the lobby.
+`android/sync-www.sh` copies the web floor into the Android WebView assets. `android/sign-release.sh` builds a signed `VegasExperience.apk` for phones and tablets (`versionCode` 2, `versionName` 1.1.0). The GitHub workflow `.github/workflows/build-apk.yml` can rebuild that APK on push or tag. The installed app plays offline, keeps the WebView alive across rotation, allows native vertical scrolling, and uses the Back button to return from a game to the lobby.

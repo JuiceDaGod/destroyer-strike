@@ -35,19 +35,23 @@
           stage += cardHtml(card, slot.marks && slot.marks[i]);
         });
         stage += '</div>';
-        var panel = '<div class="game-acts">'
+        var panel = '<div class="bet-spot on"><span class="spot-lab">' + slot.cardsN + ' CARD' + (slot.cardsN > 1 ? 'S' : '') + ' · ' + api.money(wager()) + '</span>' + F.betChip(wager()) + '</div>';
+        html += F.splitPlay(stage, panel);
+        return html;
+      }
+      function actions() {
+        return '<div class="game-acts">'
           + '<button type="button" class="btn" data-act="b-n">' + slot.cardsN + ' CARD' + (slot.cardsN > 1 ? 'S' : '') + '</button>'
           + '<button type="button" class="btn" data-act="b-stake">' + api.money(slot.stake) + ' / CARD</button>'
           + '<button type="button" class="btn gold" data-act="b-play">PLAY</button>'
           + '</div>';
-        html += F.splitPlay(stage, panel);
-        return html;
       }
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, wager(), slot.lastWin);
         F.$('floorBody').className = 'floor-body navy';
         F.$('floorBody').innerHTML = body();
+        F.setActions(actions());
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round ? 'CALLING' : 'PLAY ' + slot.cardsN + ' CARD' + (slot.cardsN > 1 ? 'S' : '');
       }
@@ -92,7 +96,7 @@
               var p = M.bingoPatterns(M.bingoDaub(c, set));
               return p.blackout;
             });
-            if (!done && idx < 75) { api.wait(api.FAST ? 4 : 40).then(step); return; }
+            if (!done && idx < 75) { api.wait(F.pace(api, 'bingo')).then(step); return; }
           }
           var pay = 0;
           var notes = [];
@@ -106,11 +110,15 @@
           });
           slot.round = null;
           busy = false;
-          var kind = F.settle(api, slot, pay, notes.join(', ') || 'No bingo');
-          render();
+          F.finishRound(api, slot, {
+            payout: pay,
+            wagered: wager(),
+            title: pay > 0 ? 'BINGO! +' + api.money(pay) : 'NO BINGO — HOUSE WINS',
+            detail: (notes.join(' · ') || 'No winning pattern') + ' · ' + api.money(pay),
+            note: notes.join(', ') || 'No bingo'
+          }, render);
           var st = F.$('floorStatus');
           if (st) st.textContent = (notes.join(' · ') || 'NO BINGO') + ' · ' + api.money(pay);
-          if (kind === 'handpay') F.openHandpay(api, slot, render);
         };
         step();
       }

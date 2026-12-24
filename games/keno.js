@@ -33,21 +33,25 @@
           stage += '<button type="button" class="' + cls + '" data-act="k-spot" data-n="' + i + '">' + i + '</button>';
         }
         stage += '</div>';
-        var panel = '<div class="game-acts">'
+        var panel = '<div class="bet-spot' + (slot.picks.length ? ' on' : '') + '"><span class="spot-lab">PICKS ' + slot.picks.length + ' · ' + api.money(bet()) + '</span>' + F.betChip(slot.picks.length ? bet() : 0) + '</div>';
+        html += F.splitPlay(stage, panel);
+        return html;
+      }
+      function actions() {
+        return '<div class="game-acts">'
           + '<button type="button" class="btn" data-act="k-quick">QUICK PICK</button>'
           + '<button type="button" class="btn" data-act="k-clear">CLEAR</button>'
           + '<button type="button" class="btn" data-act="k-den">' + api.money(slot.denom) + '</button>'
           + '<button type="button" class="btn" data-act="k-mult">BET x' + slot.mult + '</button>'
           + '<button type="button" class="btn gold" data-act="k-play">PLAY</button>'
           + '</div>';
-        html += F.splitPlay(stage, panel);
-        return html;
       }
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, bet(), slot.lastWin);
         F.$('floorBody').className = 'floor-body keno';
         F.$('floorBody').innerHTML = body();
+        F.setActions(actions());
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round ? 'DRAWING' : ('PICKS ' + slot.picks.length + ' · ' + api.money(bet()));
       }
@@ -81,18 +85,22 @@
             if (slot.picks.indexOf(drawn[i - 1]) !== -1) api.sndHit();
             else api.sndTick();
             render();
-            api.wait(api.FAST ? 8 : 90).then(step);
+            api.wait(F.pace(api, 'keno')).then(step);
             return;
           }
           var catches = M.kenoCatches(slot.picks, drawn);
           var pay = M.kenoPay(slot.picks.length, catches) * bet();
           slot.round = null;
           busy = false;
-          var kind = F.settle(api, slot, pay, 'Keno ' + catches + ' catches');
-          render();
+          F.finishRound(api, slot, {
+            payout: pay,
+            wagered: bet(),
+            title: pay > 0 ? 'YOU WIN! +' + api.money(pay) : 'NO CATCHES — HOUSE WINS',
+            detail: catches + ' catches on ' + slot.picks.length + ' spots · ' + api.money(pay),
+            note: 'Keno ' + catches + ' catches'
+          }, render);
           var st = F.$('floorStatus');
           if (st) st.textContent = catches + ' CATCHES · ' + api.money(pay);
-          if (kind === 'handpay') F.openHandpay(api, slot, render);
         };
         step();
       }

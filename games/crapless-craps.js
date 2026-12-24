@@ -32,13 +32,13 @@
         var s = slot.slip;
         var html = '<div class="floor-status" id="floorStatus"></div>';
         html += '<div class="rules-strip">Come-out: only 7 wins Pass. 2, 3, 4, 5, 6, 8, 9, 10, 11, 12 all become the Point. No Don\'t Pass.</div>';
-        var stage = '<div class="dome" id="dome"><div class="die red" id="cd1" style="left:28%;top:38%">?</div><div class="die" id="cd2" style="left:58%;top:42%">?</div></div>'
+        var stage = '<div class="dome" id="dome"><i class="dome-shine" aria-hidden="true"></i>'
+          + '<div class="die red" id="cd1" style="left:28%;top:38%">' + F.dieHtml(slot.lastDice ? slot.lastDice[0] : '?') + '</div>'
+          + '<div class="die" id="cd2" style="left:58%;top:42%">' + F.dieHtml(slot.lastDice ? slot.lastDice[1] : '?') + '</div>'
+          + '<button type="button" class="puck' + (s.point ? ' on' : '') + '" id="crapsPuck" aria-label="Puck ' + (s.point ? 'ON ' + s.point : 'OFF') + '">' + (s.point ? 'ON' : 'OFF') + (s.point ? '<small>' + s.point + '</small>' : '') + '</button></div>'
           + '<div class="hand-lab">PUCK ' + (s.point ? 'ON ' + s.point : 'OFF') + (slot.lastDice ? ' · LAST ' + slot.lastDice[0] + '+' + slot.lastDice[1] + '=' + (slot.lastDice[0] + slot.lastDice[1]) : '') + '</div>'
-          + '<button type="button" class="pushroll" data-act="cl-roll">PUSH TO ROLL</button>'
-          + '<div class="felt-acts"><button type="button" class="btn" data-act="cl-clear">CLEAR BETS</button></div>'
           + '<div class="rules-strip">Odds: 2/12 6:1 · 3/11 3:1 · 4/10 2:1 · 5/9 3:2 · 6/8 6:5</div>';
-        var panel = F.rackHtml(slot.chip)
-          + '<div class="craps-grid">'
+        var panel = '<div class="craps-grid">'
           + betBtn('pass', 'PASS LINE', s.pass)
           + betBtn('passOdds', 'PASS ODDS', s.passOdds)
           + betBtn('field', 'FIELD', s.field)
@@ -54,7 +54,12 @@
         return html;
       }
       function betBtn(id, label, amt) {
-        return '<button type="button" class="btn' + (amt ? ' gold' : '') + '" data-act="cl-bet" data-id="' + id + '">' + label + '<br>' + api.money(amt || 0) + '</button>';
+        return '<button type="button" class="bet-spot' + (amt ? ' on' : '') + '" data-act="cl-bet" data-id="' + id + '"><span class="spot-lab">' + label + '</span>' + F.betChip(amt) + '</button>';
+      }
+      function actions() {
+        return F.rackHtml(slot.chip)
+          + '<div class="felt-acts"><button type="button" class="btn" data-act="cl-clear">CLEAR BETS</button></div>'
+          + '<button type="button" class="pushroll" data-act="cl-roll">PUSH TO ROLL</button>';
       }
       function render() {
         if (!F.$('floorBody')) return;
@@ -62,11 +67,12 @@
         F.paintMeters(api, slot, liveTotal(s), slot.lastWin);
         F.$('floorBody').className = 'floor-body';
         F.$('floorBody').innerHTML = body();
+        F.setActions(actions());
         if (slot.lastNote) setStatus(slot.lastNote);
         else setStatus(s.point ? 'POINT ' + s.point + ' · PUSH TO ROLL' : 'COME OUT · PUSH TO ROLL');
         if (slot.lastDice) {
-          if (F.$('cd1')) F.$('cd1').textContent = slot.lastDice[0];
-          if (F.$('cd2')) F.$('cd2').textContent = slot.lastDice[1];
+          F.paintDie(F.$('cd1'), slot.lastDice[0]);
+          F.paintDie(F.$('cd2'), slot.lastDice[1]);
         }
       }
 
@@ -110,19 +116,26 @@
         if (d1) d1.classList.add('rolling');
         if (d2) d2.classList.add('rolling');
         F.sndDice(api);
-        api.wait(api.FAST ? 20 : 520).then(function () {
+        api.wait(F.pace(api, 'dice')).then(function () {
           if (!slot.round) { busy = false; return; }
           slot.lastDice = dice;
-          if (d1) { d1.classList.remove('rolling'); d1.classList.add('land'); d1.textContent = dice[0]; d1.style.left = (22 + Math.random() * 18) + '%'; }
-          if (d2) { d2.classList.remove('rolling'); d2.classList.add('land'); d2.textContent = dice[1]; d2.style.left = (52 + Math.random() * 18) + '%'; }
+          if (d1) { d1.classList.remove('rolling'); d1.classList.add('land'); F.paintDie(d1, dice[0]); d1.style.left = (22 + Math.random() * 18) + '%'; }
+          if (d2) { d2.classList.remove('rolling'); d2.classList.add('land'); F.paintDie(d2, dice[1]); d2.style.left = (52 + Math.random() * 18) + '%'; }
           var result = M.resolveCrapless(s, dice);
           slot.slip = result.keep;
           slot.round = null;
           busy = false;
-          var kind = F.settle(api, slot, result.payout, 'Crapless ' + result.total + ' ' + result.notes.join(', '));
-          slot.lastNote = dice[0] + '+' + dice[1] + '=' + result.total + ' · ' + (result.notes.join(' · ') || 'No decision');
-          render();
-          if (kind === 'handpay') F.openHandpay(api, slot, render);
+          var notes = result.notes.join(' · ') || 'No decision';
+          var title = result.payout > 0 ? 'YOU WIN! +' + api.money(result.payout) : (result.total === 7 ? 'SEVEN OUT — HOUSE WINS' : ('ROLL ' + result.total + ' — ' + notes));
+          F.finishRound(api, slot, {
+            payout: result.payout,
+            wagered: 0,
+            title: title,
+            detail: dice[0] + '+' + dice[1] + '=' + result.total + ' · ' + notes + ' · ' + api.money(result.payout),
+            note: 'Crapless ' + result.total + ' ' + result.notes.join(', '),
+            tone: result.payout > 0 ? 'win' : (result.keep.point ? 'push' : 'lose')
+          }, render);
+          slot.lastNote = dice[0] + '+' + dice[1] + '=' + result.total + ' · ' + notes;
         });
       }
 

@@ -45,25 +45,27 @@
         + '<div class="hand-lab">BANKER' + (r ? ' · ' + r.deal.bankerTotal : '') + '</div><div class="hand-row">'
         + (r ? r.deal.banker.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null)) + '</div>'
         + roads();
-      var panel = F.rackHtml(slot.chip)
-        + '<div class="game-acts">'
+      var panel = '<div class="game-acts">'
         + spot('player', 'PLAYER 1:1', b.player)
         + spot('banker', cfg.bankerLabel, b.banker)
         + spot('tie', 'TIE 8:1', b.tie)
         + spot('playerPair', 'P PAIR 11:1', b.playerPair)
         + spot('bankerPair', 'B PAIR 11:1', b.bankerPair)
         + (cfg.super6 ? spot('super6', 'SUPER 6 12:1', b.super6) : '')
-        + '</div>'
+        + '</div>';
+      html += F.splitPlay(stage, panel);
+      return html;
+    }
+    function spot(id, label, amt) {
+      return F.spotBtn('bac-spot', id, label, amt);
+    }
+    function actions() {
+      return F.rackHtml(slot.chip)
         + '<div class="felt-acts">'
         + '<button type="button" class="btn" data-act="bac-clear">CLEAR</button>'
         + '<button type="button" class="btn" data-act="bac-rebet">REBET</button>'
         + '<button type="button" class="btn gold" data-act="bac-deal">DEAL</button>'
         + '<button type="button" class="btn" data-act="help">RULES</button></div>';
-      html += F.splitPlay(stage, panel);
-      return html;
-    }
-    function spot(id, label, amt) {
-      return '<button type="button" class="bet-spot' + (amt ? ' on' : '') + '" data-act="bac-spot" data-id="' + id + '">' + label + '<br>' + api.money(amt || 0) + '</button>';
     }
     function totalBet() {
       var b = slot.bets || {};
@@ -72,8 +74,9 @@
     function render() {
       if (!F.$('floorBody')) return;
       F.paintMeters(api, slot, totalBet(), slot.lastWin);
-      F.$('floorBody').className = 'floor-body felt-red';
+      F.$('floorBody').className = 'floor-body';
       F.$('floorBody').innerHTML = body();
+      F.setActions(actions());
       setStatus(slot.round ? (slot.round.message || 'COUP') : (slot.machine < 500 ? 'INSERT MONEY' : 'PLACE BETS'));
     }
 
@@ -100,20 +103,27 @@
       slot.round = { deal: deal, wagered: wager, message: 'Dealing' };
       slot.lastBets = Object.assign({}, slot.bets);
       api.save(); render();
-      api.wait(500).then(function () {
+      api.wait(F.pace(api, 'deal')).then(function () {
         if (!slot.round) { busy = false; return; }
         var settled = M.settleBaccarat(deal, slot.bets, cfg.variant);
         slot.history = (slot.history || []).concat([deal.outcome]).slice(-60);
         var note = deal.outcome.toUpperCase() + ' ' + deal.playerTotal + '-' + deal.bankerTotal;
         slot.round.message = note;
         render();
-        api.wait(400).then(function () {
+        api.wait(F.pace(api, 'reveal')).then(function () {
+          var wagered = slot.round ? slot.round.wagered : settled.wagered;
           slot.round = null;
           busy = false;
-          var kind = F.settle(api, slot, settled.payout, note);
-          render();
+          var who = deal.outcome === 'tie' ? 'TIE' : (deal.outcome === 'player' ? 'PLAYER WINS' : 'BANKER WINS');
+          var title = settled.payout > wagered ? 'YOU WIN! +' + api.money(settled.payout) : (settled.payout === wagered && wagered ? 'PUSH — BET RETURNED' : 'HOUSE WINS');
+          F.finishRound(api, slot, {
+            payout: settled.payout,
+            wagered: wagered,
+            title: title,
+            detail: who + ' — ' + deal.playerTotal + ' vs ' + deal.bankerTotal + ' · ' + api.money(settled.payout),
+            note: note
+          }, render);
           setStatus(note + ' · ' + api.money(settled.payout));
-          if (kind === 'handpay') F.openHandpay(api, slot, render);
         });
       });
     }

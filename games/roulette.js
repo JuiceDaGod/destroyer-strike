@@ -1,7 +1,7 @@
 (function () {
   var M = window.CasinoMath;
   var F = window.VEFloor;
-  var REDS = { 1:1,3:1,5:1,7:1,9:1,12:1,14:1,16:1,18:1,19:1,21:1,23:1,25:1,27:1,30:1,32:1,34:1,36:1 };
+  var UI = window.VERouletteUI;
 
   VE.register({
     id: 'roulette',
@@ -17,39 +17,7 @@
       function canLeave() { return !slot.round && !slot.handpay && !busy; }
       function total() { return (slot.bets || []).reduce(function (a, b) { return a + b.amount; }, 0); }
       function color(n) { return M.rouletteColor(n === '00' ? 37 : n); }
-
-      function layout() {
-        var html = '<div class="rlay">';
-        html += '<button type="button" class="z" data-act="r-straight" data-n="0" style="background:#0a7a32">0</button>';
-        if (!slot.european) html += '<button type="button" class="z" data-act="r-straight" data-n="00" style="background:#0a7a32">00</button>';
-        for (var n = 1; n <= 36; n++) {
-          if ((n - 1) % 3 === 0) html += '<span></span>';
-          html += '<button type="button" data-act="r-straight" data-n="' + n + '" style="background:' + (REDS[n] ? '#b01018' : '#1a1a1a') + '">' + n + '</button>';
-        }
-        html += '</div>';
-        html += '<div class="game-acts">'
-          + '<button type="button" class="btn" data-act="r-out" data-id="red">RED</button>'
-          + '<button type="button" class="btn" data-act="r-out" data-id="black">BLACK</button>'
-          + '<button type="button" class="btn" data-act="r-out" data-id="even">EVEN</button>'
-          + '<button type="button" class="btn" data-act="r-out" data-id="odd">ODD</button>'
-          + '<button type="button" class="btn" data-act="r-out" data-id="low">1–18</button>'
-          + '<button type="button" class="btn" data-act="r-out" data-id="high">19–36</button>'
-          + '<button type="button" class="btn" data-act="r-dozen" data-n="1">1st 12</button>'
-          + '<button type="button" class="btn" data-act="r-dozen" data-n="2">2nd 12</button>'
-          + '<button type="button" class="btn" data-act="r-dozen" data-n="3">3rd 12</button>'
-          + '<button type="button" class="btn" data-act="r-col" data-n="1">COL 1</button>'
-          + '<button type="button" class="btn" data-act="r-col" data-n="2">COL 2</button>'
-          + '<button type="button" class="btn" data-act="r-col" data-n="3">COL 3</button>'
-          + '</div>';
-        html += '<p class="rules-strip">Tap a number for straight 35:1. Use SPLIT / STREET / CORNER / SIX after picking a mode, or tap neighbors with the inside-bet mode.</p>';
-        html += '<div class="game-acts">'
-          + '<button type="button" class="btn' + (slot.mode === 'split' ? ' gold' : '') + '" data-act="r-mode" data-id="split">SPLIT 17:1</button>'
-          + '<button type="button" class="btn' + (slot.mode === 'street' ? ' gold' : '') + '" data-act="r-mode" data-id="street">STREET 11:1</button>'
-          + '<button type="button" class="btn' + (slot.mode === 'corner' ? ' gold' : '') + '" data-act="r-mode" data-id="corner">CORNER 8:1</button>'
-          + '<button type="button" class="btn' + (slot.mode === 'six' ? ' gold' : '') + '" data-act="r-mode" data-id="six">SIX LINE 5:1</button>'
-          + '</div>';
-        return html;
-      }
+      function pockets() { return slot.european ? UI.EURO : UI.AMERICAN; }
 
       function hotcold() {
         var h = slot.history || [];
@@ -65,39 +33,39 @@
 
       function body() {
         var html = '<div class="floor-status" id="floorStatus"></div>';
-        var stage = '<div class="rwheel' + (slot.european ? ' euro' : '') + '" id="rwheel" style="background:' + wheelPaint() + '"><i class="rball" id="rball"></i></div>'
+        var win = slot.lastPocket != null && !slot.round ? slot.lastPocket : '';
+        var stage = UI.flatWheel({ id: 'rwheel', pockets: pockets(), spinning: !!slot.round, win: win })
           + '<div class="hand-lab">' + (slot.european ? 'EUROPEAN SINGLE ZERO' : 'AMERICAN DOUBLE ZERO') + '</div>'
           + hotcold();
-        var panel = F.rackHtml(slot.chip) + layout()
-          + '<div class="felt-acts">'
-          + '<button type="button" class="btn" data-act="r-repeat">REPEAT</button>'
-          + '<button type="button" class="btn" data-act="r-double">2X</button>'
-          + '<button type="button" class="btn" data-act="r-undo">UNDO</button>'
-          + '<button type="button" class="btn" data-act="r-clear">CLEAR</button>'
-          + '<button type="button" class="btn gold" data-act="r-spin">SPIN</button>'
-          + '<button type="button" class="btn" data-act="r-euro">' + (slot.european ? 'AMERICAN' : 'EUROPEAN') + '</button>'
-          + '</div>'
-          + '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Straight 35:1 · Split 17:1 · Street 11:1 · Corner 8:1 · Six 5:1</div>';
+        var panel = UI.feltHtml({
+          bets: slot.round ? (slot.lastBets || slot.bets) : slot.bets,
+          european: slot.european,
+          prefix: 'r',
+          modes: true,
+          mode: slot.mode
+        }) + '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Straight 35:1 · Split 17:1 · Street 11:1 · Corner 8:1 · Six 5:1</div>';
         html += F.splitPlay(stage, panel);
         return html;
       }
 
-      function wheelPaint() {
-        var pockets = slot.european
-          ? [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26]
-          : [0,28,9,26,30,11,7,20,32,17,5,22,34,15,3,24,36,13,1,'00',27,10,25,29,12,8,19,31,18,6,21,33,16,4,23,35,14,2];
-        var step = 360 / pockets.length;
-        var parts = pockets.map(function (p, i) {
-          var col = (p === 0 || p === '00') ? '#0a7a32' : (REDS[p] ? '#b01018' : '#1a1a1a');
-          return col + ' ' + (i * step) + 'deg ' + ((i + 1) * step) + 'deg';
-        });
-        return 'conic-gradient(' + parts.join(',') + ')';
+      function actions() {
+        return F.rackHtml(slot.chip)
+          + '<div class="felt-acts">'
+          + '<button type="button" class="btn" data-act="r-undo">UNDO</button>'
+          + '<button type="button" class="btn" data-act="r-clear">CLEAR</button>'
+          + '<button type="button" class="btn" data-act="r-repeat">REPEAT</button>'
+          + '<button type="button" class="btn" data-act="r-double">2X</button>'
+          + '</div>'
+          + '<button type="button" class="pushroll" data-act="r-spin">SPIN</button>'
+          + '<button type="button" class="btn" data-act="r-euro">' + (slot.european ? 'AMERICAN' : 'EUROPEAN') + '</button>';
       }
+
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, total(), slot.lastWin);
         F.$('floorBody').className = 'floor-body felt-red';
         F.$('floorBody').innerHTML = body();
+        F.setActions(actions());
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round ? 'NO MORE BETS' : (slot.machine < 100 ? 'INSERT MONEY' : 'PLACE YOUR BETS');
       }
@@ -115,6 +83,7 @@
         var pocket = slot.round.pocket;
         var settled = M.settleRoulette(slot.lastBets || slot.bets, pocket);
         slot.history = (slot.history || []).concat([pocket]).slice(-40);
+        slot.lastPocket = pocket;
         slot.bets = [];
         slot.round = null;
         busy = false;
@@ -134,22 +103,31 @@
         slot.round = { pocket: pocket, wagered: wager };
         api.save(); render();
         var wheel = F.$('rwheel');
-        if (wheel && !api.FAST && !api.REDUCE) wheel.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(720deg)' }], { duration: 1400, easing: 'cubic-bezier(.1,.7,.2,1)' });
-        var ticks = api.FAST ? 1 : 10;
+        var spinMs = F.pace(api, 'wheel');
+        if (wheel && !api.FAST) wheel.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(720deg)' }], { duration: spinMs, easing: 'cubic-bezier(.1,.7,.2,1)' });
+        var ticks = api.FAST ? 1 : 12;
         var i = 0;
         var tick = function () {
           if (!slot.round) return;
-          if (i++ < ticks) { F.sndWheel(api); api.wait(80).then(tick); return; }
+          if (i++ < ticks) { F.sndWheel(api); api.wait(Math.round(spinMs / ticks)).then(tick); return; }
           var settled = M.settleRoulette(slot.bets, pocket);
+          var wagered = slot.round.wagered;
           slot.history = (slot.history || []).concat([pocket]).slice(-40);
+          slot.lastPocket = pocket;
           slot.bets = [];
           slot.round = null;
           busy = false;
-          var kind = F.settle(api, slot, settled.payout, 'Roulette ' + pocket);
-          render();
+          var col = color(pocket).toUpperCase();
+          var title = settled.payout > wagered ? '#' + pocket + ' ' + col + ' — YOU WIN ' + api.money(settled.payout) : (settled.payout > 0 ? '#' + pocket + ' ' + col + ' — ' + api.money(settled.payout) + ' BACK' : '#' + pocket + ' ' + col + ' — HOUSE WINS');
+          F.finishRound(api, slot, {
+            payout: settled.payout,
+            wagered: wagered,
+            title: title,
+            detail: 'Winning number ' + pocket + ' ' + col + ' · paid ' + api.money(settled.payout),
+            note: 'Roulette ' + pocket
+          }, render);
           var st = F.$('floorStatus');
-          if (st) st.textContent = pocket + ' ' + color(pocket).toUpperCase() + ' · ' + api.money(settled.payout);
-          if (kind === 'handpay') F.openHandpay(api, slot, render);
+          if (st) st.textContent = pocket + ' ' + col + ' · ' + api.money(settled.payout);
         };
         tick();
       }
