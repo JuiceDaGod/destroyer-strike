@@ -27,19 +27,20 @@
         var drawn = {};
         (slot.shown || []).forEach(function (n) { drawn[n] = 1; });
         var html = '<div class="floor-status" id="floorStatus"></div>' + paytable();
-        html += '<div class="keno-board">';
+        var stage = '<div class="keno-board">';
         for (var i = 1; i <= 80; i++) {
           var cls = (slot.picks.indexOf(i) !== -1 ? ' pick' : '') + (drawn[i] ? ' drawn' : '') + (drawn[i] && slot.picks.indexOf(i) !== -1 ? ' hit' : '');
-          html += '<button type="button" class="' + cls + '" data-act="k-spot" data-n="' + i + '">' + i + '</button>';
+          stage += '<button type="button" class="' + cls + '" data-act="k-spot" data-n="' + i + '">' + i + '</button>';
         }
-        html += '</div>';
-        html += '<div class="game-acts">'
+        stage += '</div>';
+        var panel = '<div class="game-acts">'
           + '<button type="button" class="btn" data-act="k-quick">QUICK PICK</button>'
           + '<button type="button" class="btn" data-act="k-clear">CLEAR</button>'
           + '<button type="button" class="btn" data-act="k-den">' + api.money(slot.denom) + '</button>'
           + '<button type="button" class="btn" data-act="k-mult">BET x' + slot.mult + '</button>'
           + '<button type="button" class="btn gold" data-act="k-play">PLAY</button>'
           + '</div>';
+        html += F.splitPlay(stage, panel);
         return html;
       }
       function render() {

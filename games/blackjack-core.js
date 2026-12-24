@@ -27,27 +27,27 @@
       var hide = r && r.phase !== 'settle' && r.phase !== 'dealer';
       var hands = show ? show.hands : [];
       var html = '<div class="floor-status" id="floorStatus"></div>'
-        + '<div class="rules-strip">' + cfg.rules + '</div>'
-        + '<div class="hand-lab">DEALER' + (show && dealer.length ? ' · ' + (hide ? M.bjValue([dealer[0]]).total + ' +' : M.bjValue(dealer).total) : '') + '</div>'
+        + '<div class="rules-strip">' + cfg.rules + '</div>';
+      var stage = '<div class="hand-lab">DEALER' + (show && dealer.length ? ' · ' + (hide ? M.bjValue([dealer[0]]).total + ' +' : M.bjValue(dealer).total) : '') + '</div>'
         + '<div class="hand-row" id="dealerHand">';
-      if (!show) html += F.cardHtml(null) + F.cardHtml(null);
+      if (!show) stage += F.cardHtml(null) + F.cardHtml(null);
       else {
-        html += F.cardHtml(dealer[0]);
-        html += hide ? F.cardHtml(null) : dealer.slice(1).map(function (c) { return F.cardHtml(c); }).join('');
+        stage += F.cardHtml(dealer[0]);
+        stage += hide ? F.cardHtml(null) : dealer.slice(1).map(function (c) { return F.cardHtml(c); }).join('');
       }
-      html += '</div>';
-      if (r && r.push22) html += '<div class="callout">PUSH 22</div>';
+      stage += '</div>';
+      if (r && r.push22) stage += '<div class="callout">PUSH 22</div>';
       hands.forEach(function (h, i) {
         var v = M.bjValue(h.cards);
-        html += '<div class="hand-lab">HAND ' + (i + 1) + ' · ' + v.total + (h.freeSplit ? ' <span class="lammer">FREE BET</span>' : '') + (h.freeDouble ? ' <span class="lammer">FREE DOUBLE</span>' : '') + (r && r.active === i && r.phase === 'play' ? ' · PLAYING' : '') + '</div>';
-        html += '<div class="hand-row">' + h.cards.map(function (c) { return F.cardHtml(c); }).join('') + '</div>';
+        stage += '<div class="hand-lab">HAND ' + (i + 1) + ' · ' + v.total + (h.freeSplit ? ' <span class="lammer">FREE BET</span>' : '') + (h.freeDouble ? ' <span class="lammer">FREE DOUBLE</span>' : '') + (r && r.active === i && r.phase === 'play' ? ' · PLAYING' : '') + '</div>';
+        stage += '<div class="hand-row">' + h.cards.map(function (c) { return F.cardHtml(c); }).join('') + '</div>';
       });
       if (!show) {
-        html += '<div class="hand-lab">PLAYER</div><div class="hand-row">' + F.cardHtml(null) + F.cardHtml(null) + '</div>';
+        stage += '<div class="hand-lab">PLAYER</div><div class="hand-row">' + F.cardHtml(null) + F.cardHtml(null) + '</div>';
       }
-      html += F.rackHtml(slot.chip);
-      html += '<div class="hand-lab">BET ' + api.money(slot.pendingBet || 0) + ' · TABLE $5–$500</div>';
-      html += '<div class="felt-acts">'
+      var panel = F.rackHtml(slot.chip)
+        + '<div class="hand-lab">BET ' + api.money(slot.pendingBet || 0) + ' · TABLE $5–$500</div>'
+        + '<div class="felt-acts">'
         + '<button type="button" class="btn" data-act="bj-clear"' + (r ? ' disabled' : '') + '>CLEAR</button>'
         + '<button type="button" class="btn" data-act="bj-rebet"' + (r ? ' disabled' : '') + '>REBET</button>'
         + '<button type="button" class="btn gold" data-act="bj-deal"' + (r ? ' disabled' : '') + '>DEAL</button>'
@@ -58,9 +58,10 @@
         + '<button type="button" class="btn" data-act="bj-ins"' + (!(r && r.phase === 'insurance') ? ' disabled' : '') + '>INSURE</button>'
         + '</div>';
       if (r && r.phase === 'insurance') {
-        html += '<div class="game-acts"><button type="button" class="btn gold" data-act="bj-ins">INSURANCE</button>'
+        panel += '<div class="game-acts"><button type="button" class="btn gold" data-act="bj-ins">INSURANCE</button>'
           + '<button type="button" class="btn" data-act="bj-noins">NO INSURANCE</button></div>';
       }
+      html += F.splitPlay(stage, panel);
       return html;
     }
 

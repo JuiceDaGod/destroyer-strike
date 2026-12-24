@@ -810,6 +810,320 @@
 
   function isHandPay(cents) { return (cents | 0) >= HAND_PAY; }
 
+  function upRank(card) { return card.r === 1 ? 11 : Math.min(10, card.r); }
+  function pairKey(cards) {
+    if (!isPair(cards)) return 0;
+    return cards[0].r === 1 ? 11 : Math.min(10, cards[0].r);
+  }
+  function advise(action, why) { return { action: action, why: why }; }
+
+  /* 6-deck DAS late-surrender basic strategy. h17=true is Vegas H17. */
+  function bjTrainerAdvice(player, dealerUp, opts) {
+    opts = opts || {};
+    var h17 = opts.h17 !== false;
+    var das = opts.das !== false;
+    var surrender = opts.surrender !== false;
+    var up = upRank(dealerUp);
+    var v = bjValue(player);
+    var pair = pairKey(player);
+    var canDouble = player.length === 2;
+    var canSplit = player.length === 2 && pair;
+    var canSur = surrender && player.length === 2;
+
+    if (canSplit && pair === 11) {
+      return advise('split', 'Always split aces. Two chances at 21 beat one soft 12.');
+    }
+    if (canSplit && pair === 8) {
+      return advise('split', 'Always split 8-8. Hard 16 is the worst total; two starting 8s play much better.');
+    }
+    if (canSur && !v.soft && v.total === 17 && up === 11 && h17) {
+      return advise('surrender', 'Hard 17 vs Ace is a late surrender on an H17 shoe. You lose half instead of playing a stiff total against the best upcard.');
+    }
+    if (canSur && !v.soft && v.total === 16 && (up === 9 || up === 10 || up === 11)) {
+      return advise('surrender', 'Hard 16 vs 9, 10, or Ace loses too often. Surrender saves half the bet.');
+    }
+    if (canSur && !v.soft && v.total === 15 && (up === 10 || (h17 && up === 11))) {
+      return advise('surrender', up === 10
+        ? 'Hard 15 vs 10 is a late surrender. Hitting or standing both lose more than half the bet.'
+        : 'Hard 15 vs Ace is a surrender on an H17 game.');
+    }
+
+    if (canSplit && pair === 10) return advise('stand', 'Never split tens. 20 is already a winning hand.');
+    if (canSplit && pair === 9) {
+      if (up === 7 || up === 10 || up === 11) return advise('stand', 'Stand 9-9 vs 7, 10, or Ace. 18 is strong enough, and splitting walks into dealer strength.');
+      return advise('split', 'Split 9-9 vs 2-6, 8, or 9. You turn one 18 into two chances against a weaker upcard.');
+    }
+    if (canSplit && pair === 7) {
+      if (up >= 2 && up <= 7) return advise('split', 'Split 7-7 vs 2-7. Two 7s beat one hard 14.');
+      return advise('hit', 'Hit 7-7 vs 8-Ace. 14 is too weak to stand, and the dealer is too strong to split.');
+    }
+    if (canSplit && pair === 6) {
+      if ((das && up >= 2 && up <= 6) || (!das && up >= 3 && up <= 6)) return advise('split', 'Split 6-6 vs a weak dealer upcard. Hard 12 is a hitting hand.');
+      return advise('hit', 'Hit 6-6 when the dealer is not weak enough to split.');
+    }
+    if (canSplit && pair === 5) {
+      /* treat as hard 10 */
+    } else if (canSplit && pair === 4) {
+      if (das && (up === 5 || up === 6)) return advise('split', 'Split 4-4 vs 5 or 6 when double after split is allowed.');
+      return advise('hit', 'Hit 4-4. Hard 8 is too small to stand or double.');
+    } else if (canSplit && (pair === 2 || pair === 3)) {
+      if ((das && up >= 2 && up <= 7) || (!das && up >= 4 && up <= 7)) return advise('split', 'Split 2-2 and 3-3 vs 2-7 with DAS. You get more chances against a dealer who can bust.');
+      return advise('hit', 'Hit 2-2 or 3-3 vs 8-Ace. The dealer is too strong to split.');
+    }
+
+    if (v.soft) {
+      var soft = v.total;
+      if (soft >= 20) return advise('stand', 'Soft 20 is already a monster. Stand.');
+      if (soft === 19) {
+        if (h17 && up === 6 && canDouble) return advise('double', 'Double soft 19 vs 6 on an H17 shoe. The dealer busts often enough to press.');
+        return advise('stand', 'Stand soft 19. It is too strong to hit.');
+      }
+      if (soft === 18) {
+        if (canDouble && ((h17 && up >= 2 && up <= 6) || (!h17 && up >= 3 && up <= 6))) {
+          return advise('double', 'Double soft 18 vs a weak dealer upcard. You can still hit if the double is not available.');
+        }
+        if (up === 2 || up === 7 || up === 8) return advise('stand', 'Stand soft 18 vs 2, 7, or 8. 18 is good enough, and hitting often makes a worse total.');
+        return advise('hit', 'Hit soft 18 vs 9, 10, or Ace. 18 is not enough against those upcards.');
+      }
+      if (soft === 17) {
+        if (canDouble && up >= 3 && up <= 6) return advise('double', 'Double soft 17 vs 3-6. You cannot bust, and the dealer is vulnerable.');
+        return advise('hit', 'Hit soft 17. Soft 17 is not a standing hand.');
+      }
+      if (soft === 16 || soft === 15) {
+        if (canDouble && up >= 4 && up <= 6) return advise('double', 'Double soft 15 or 16 vs 4-6.');
+        return advise('hit', 'Hit soft 15 or 16 unless the dealer shows 4-6.');
+      }
+      if (soft === 14 || soft === 13) {
+        if (canDouble && up >= 5 && up <= 6) return advise('double', 'Double soft 13 or 14 vs 5-6.');
+        return advise('hit', 'Hit soft 13 or 14. You still need more total.');
+      }
+      return advise('hit', 'Hit this soft hand. You cannot bust.');
+    }
+
+    var t = v.total;
+    if (t >= 17) return advise('stand', 'Stand on hard 17 or more.');
+    if (t >= 13 && t <= 16) {
+      if (up >= 2 && up <= 6) return advise('stand', 'Stand hard ' + t + ' vs 2-6. Let the dealer draw to a bust.');
+      return advise('hit', 'Hit hard ' + t + ' vs 7-Ace. Standing loses too often.');
+    }
+    if (t === 12) {
+      if (up >= 4 && up <= 6) return advise('stand', 'Stand hard 12 vs 4-6. The dealer is most likely to bust.');
+      return advise('hit', 'Hit 12 vs 2 or 3. The dealer is less likely to bust, so you need a better total.');
+    }
+    if (t === 11) {
+      if (canDouble && (up !== 11 || !h17)) return advise('double', 'Double 11 vs 10. You have the best doubling total, and 10 is a common dealer upcard you can still beat.');
+      if (canDouble && h17 && up === 11) return advise('hit', 'Hit 11 vs Ace on an H17 shoe. The Ace is too strong to double.');
+      return advise('hit', 'Hit 11.');
+    }
+    if (t === 10) {
+      if (canDouble && up >= 2 && up <= 9) return advise('double', 'Double 10 vs 2-9. You are likely to make 20.');
+      return advise('hit', 'Hit 10 vs 10 or Ace.');
+    }
+    if (t === 9) {
+      if (canDouble && up >= 3 && up <= 6) return advise('double', 'Double 9 vs 3-6.');
+      return advise('hit', 'Hit 9 unless the dealer shows 3-6.');
+    }
+    return advise('hit', 'Hit hard 8 or less. You cannot bust and you need a better total.');
+  }
+
+  function bjTrainerDeal(filter, rng) {
+    rng = rng || Math.random;
+    var shoe = makeShoe(6, rng);
+    for (var n = 0; n < 80; n++) {
+      var player = [draw(shoe), draw(shoe)];
+      var up = draw(shoe);
+      var v = bjValue(player);
+      var pair = isPair(player);
+      if (filter === 'pairs' && !pair) continue;
+      if (filter === 'soft' && (!v.soft || pair)) continue;
+      if (filter === 'hard' && (v.soft || pair)) continue;
+      return { player: player, dealer: up };
+    }
+    return { player: [draw(shoe), draw(shoe)], dealer: draw(shoe) };
+  }
+
+  /* Cosmic Crash: European 0–36 vertical wheel + rocket multiplier. */
+  var COSMIC_MAX = 500;
+  function cosmicCrashPoint(rng) {
+    rng = rng || Math.random;
+    var r = rng();
+    if (r < 0.03) return 1;
+    var raw = 0.97 / (1 - r);
+    var capped = Math.min(COSMIC_MAX, raw);
+    return Math.max(1, Math.floor(capped * 100) / 100);
+  }
+  function cosmicPocket(rng) {
+    rng = rng || Math.random;
+    return (rng() * 37) | 0;
+  }
+  function cosmicAssignNumber(rng) {
+    rng = rng || Math.random;
+    return (rng() * 37) | 0;
+  }
+  function cosmicPays(bet, pocket, opts) {
+    opts = opts || {};
+    var amt = bet.amount | 0;
+    var n = pocketNum(pocket);
+    if (bet.type === 'straight') {
+      var hit = bet.n === pocket || pocketNum(bet.n) === n;
+      if (!hit) return 0;
+      if (opts.crashed) return amt + amt * 25;
+      if (opts.multNumber != null && (opts.multNumber === pocket || pocketNum(opts.multNumber) === n)) {
+        var m = Number(opts.multiplier);
+        if (!Number.isFinite(m) || m < 1) m = 35;
+        return amt + Math.round(amt * m);
+      }
+      return amt * 36;
+    }
+    return roulettePays(bet, pocket);
+  }
+  function settleCosmic(bets, pocket, opts) {
+    var pay = 0, wagered = 0;
+    (bets || []).forEach(function (b) {
+      wagered += b.amount | 0;
+      pay += cosmicPays(b, pocket, opts);
+    });
+    return { payout: pay, wagered: wagered };
+  }
+
+  /* Double Spin Roulette: American 0/00/1–36 plus a 1.5-weight BONUS pocket. */
+  var DOUBLE_SPIN_WEIGHT = 39.5;
+  function doubleSpinPocket(rng) {
+    rng = rng || Math.random;
+    var x = rng() * DOUBLE_SPIN_WEIGHT;
+    if (x < 1.5) return 'BONUS';
+    var i = Math.min(37, Math.floor(x - 1.5));
+    return i === 37 ? '00' : i;
+  }
+  function doubleSpinColor(p) {
+    if (p === 'BONUS') return 'bonus';
+    return rouletteColor(p);
+  }
+  function doubleSpinPays(bet, pocket) {
+    var amt = bet.amount | 0;
+    if (bet.type === 'bonus') return pocket === 'BONUS' ? amt + amt * 11 : 0;
+    if (pocket === 'BONUS') return 0;
+    return roulettePays(bet, pocket);
+  }
+  function settleDoubleSpin(bets, pocket) {
+    var pay = 0, wagered = 0;
+    (bets || []).forEach(function (b) {
+      wagered += b.amount | 0;
+      pay += doubleSpinPays(b, pocket);
+    });
+    return { payout: pay, wagered: wagered, bonus: pocket === 'BONUS' };
+  }
+  function doubleSpinBonusPays(bet, inner, outer) {
+    var amt = bet.amount | 0;
+    if (bet.type === 'bonus') {
+      var iB = inner === 'BONUS';
+      var oB = outer === 'BONUS';
+      if (iB && oB) return amt + amt * 1200;
+      if (iB || oB) return amt + amt * 120;
+      return 0;
+    }
+    var innerPay = inner === 'BONUS' ? 0 : roulettePays(bet, inner);
+    var outerPay = outer === 'BONUS' ? 0 : roulettePays(bet, outer);
+    if (innerPay && outerPay) return innerPay * 2;
+    return innerPay || outerPay;
+  }
+  function settleDoubleSpinBonus(bets, inner, outer) {
+    var pay = 0, wagered = 0;
+    (bets || []).forEach(function (b) {
+      wagered += b.amount | 0;
+      pay += doubleSpinBonusPays(b, inner, outer);
+    });
+    return { payout: pay, wagered: wagered, inner: inner, outer: outer };
+  }
+
+  /* Crapless Craps: only 7 wins the come-out. 2, 3, 11, and 12 become points. */
+  var CRAPLESS_POINTS = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
+  function craplessPoint(total) {
+    return CRAPLESS_POINTS.indexOf(total) !== -1;
+  }
+  function craplessPlacePay(num, amount) {
+    if (num === 2 || num === 12) return amount + Math.floor(amount * 11 / 2);
+    if (num === 3 || num === 11) return amount + Math.floor(amount * 11 / 4);
+    return placePay(num, amount);
+  }
+  function craplessOddsPay(point, amount) {
+    if (point === 2 || point === 12) return amount + amount * 6;
+    if (point === 3 || point === 11) return amount + amount * 3;
+    return oddsPay(point, amount, false);
+  }
+  function resolveCrapless(slip, dice) {
+    slip = slip || {};
+    var a = dice[0], b = dice[1], total = a + b;
+    var point = slip.point || 0;
+    var comeOut = !point;
+    var pay = 0;
+    var notes = [];
+    var next = {
+      pass: slip.pass | 0,
+      passOdds: slip.passOdds | 0,
+      place: Object.assign({ 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 }, slip.place || {}),
+      field: slip.field | 0,
+      hard: Object.assign({ 4: 0, 6: 0, 8: 0, 10: 0 }, slip.hard || {}),
+      any7: slip.any7 | 0, anyCraps: slip.anyCraps | 0,
+      point: point
+    };
+
+    if (comeOut) {
+      if (total === 7) {
+        if (next.pass) { pay += next.pass * 2; notes.push('Pass wins'); next.pass = 0; }
+        CRAPLESS_POINTS.forEach(function (n) { next.place[n] = 0; });
+      } else if (craplessPoint(total)) {
+        next.point = total;
+        notes.push('Point ' + total);
+      }
+    } else {
+      if (total === point) {
+        if (next.pass) { pay += next.pass * 2; notes.push('Pass wins'); next.pass = 0; }
+        if (next.passOdds) { pay += craplessOddsPay(point, next.passOdds); notes.push('Pass odds'); next.passOdds = 0; }
+        next.point = 0;
+      } else if (total === 7) {
+        if (next.pass) { notes.push('Seven out'); next.pass = 0; }
+        if (next.passOdds) { next.passOdds = 0; }
+        CRAPLESS_POINTS.forEach(function (n) { next.place[n] = 0; });
+        next.point = 0;
+      }
+    }
+
+    if (next.place[total]) {
+      pay += craplessPlacePay(total, next.place[total]);
+      notes.push('Place ' + total);
+    }
+
+    if (next.field) {
+      if (total === 2) { pay += next.field * 3; notes.push('Field 2 pays 2:1'); }
+      else if (total === 12) { pay += next.field * 4; notes.push('Field 12 pays 3:1'); }
+      else if (total === 3 || total === 4 || total === 9 || total === 10 || total === 11) {
+        pay += next.field * 2; notes.push('Field wins');
+      }
+      next.field = 0;
+    }
+    [4, 6, 8, 10].forEach(function (n) {
+      if (!next.hard[n]) return;
+      if (a === b && a + b === n) {
+        var mult = (n === 4 || n === 10) ? 8 : 10;
+        pay += next.hard[n] * mult;
+        notes.push('Hard ' + n);
+        next.hard[n] = 0;
+      } else if (total === 7 || (total === n && a !== b)) {
+        next.hard[n] = 0;
+      }
+    });
+    if (next.any7) {
+      if (total === 7) { pay += next.any7 * 5; notes.push('Any 7'); }
+      next.any7 = 0;
+    }
+    if (next.anyCraps) {
+      if (total === 2 || total === 3 || total === 12) { pay += next.anyCraps * 8; notes.push('Any craps'); }
+      next.anyCraps = 0;
+    }
+    return { payout: pay, keep: next, comeOut: comeOut, point: next.point, total: total, notes: notes };
+  }
+
   return {
     SUITS: SUITS, RANKS: RANKS, HAND_PAY: HAND_PAY,
     card: card, rankLabel: rankLabel, suitLabel: suitLabel, isRed: isRed, pip: pip,
@@ -829,6 +1143,16 @@
     warRank: warRank, settleWar: settleWar,
     evalThree: evalThree, compareThree: compareThree, dealerQualifies: dealerQualifies,
     anteBonus: anteBonus, pairPlusPay: pairPlusPay, settleThreeCard: settleThreeCard,
-    isHandPay: isHandPay
+    isHandPay: isHandPay,
+    COSMIC_MAX: COSMIC_MAX,
+    cosmicCrashPoint: cosmicCrashPoint, cosmicPocket: cosmicPocket, cosmicAssignNumber: cosmicAssignNumber,
+    cosmicPays: cosmicPays, settleCosmic: settleCosmic,
+    DOUBLE_SPIN_WEIGHT: DOUBLE_SPIN_WEIGHT,
+    doubleSpinPocket: doubleSpinPocket, doubleSpinColor: doubleSpinColor,
+    doubleSpinPays: doubleSpinPays, settleDoubleSpin: settleDoubleSpin,
+    doubleSpinBonusPays: doubleSpinBonusPays, settleDoubleSpinBonus: settleDoubleSpinBonus,
+    CRAPLESS_POINTS: CRAPLESS_POINTS, craplessPoint: craplessPoint,
+    craplessPlacePay: craplessPlacePay, craplessOddsPay: craplessOddsPay, resolveCrapless: resolveCrapless,
+    bjTrainerAdvice: bjTrainerAdvice, bjTrainerDeal: bjTrainerDeal
   };
 });

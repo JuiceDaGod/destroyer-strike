@@ -1,0 +1,66 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.vegasexperience.casino"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.vegasexperience.casino"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            def store = System.getenv("VEGAS_KEYSTORE") ?: "${rootDir}/vegas-release.jks"
+            storeFile file(store)
+            storePassword System.getenv("VEGAS_STORE_PASS") ?: "vegas-release"
+            keyAlias System.getenv("VEGAS_KEY_ALIAS") ?: "vegas"
+            keyPassword System.getenv("VEGAS_KEY_PASS") ?: "vegas-release"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                "META-INF/*.version",
+                "META-INF/*.kotlin_module",
+                "META-INF/services/**",
+                "META-INF/com/android/build/gradle/app-metadata.properties",
+                "META-INF/version-control-info.textproto",
+                "DebugProbesKt.bin"
+            ]
+        }
+    }
+}
+
+configurations.configureEach {
+    resolutionStrategy {
+        force "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"
+        force "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.24"
+        force "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.24"
+    }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.11.0"
+    implementation "androidx.appcompat:appcompat:1.7.0"
+}

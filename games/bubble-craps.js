@@ -30,14 +30,14 @@
         var s = slot.slip;
         var html = '<div class="floor-status" id="floorStatus"></div>';
         html += '<div class="rules-strip">Come-out 7/11 wins Pass · Point ON when 4 5 6 8 9 10 · Field 2 pays 2:1 · 12 pays 3:1</div>';
-        html += '<div class="dome" id="dome"><div class="die red" id="cd1" style="left:28%;top:38%">?</div><div class="die" id="cd2" style="left:58%;top:42%">?</div></div>';
-        html += '<div class="hand-lab">PUCK ' + (s.point ? 'ON ' + s.point : 'OFF') + '</div>';
-        html += '<button type="button" class="pushroll" data-act="c-roll">PUSH TO ROLL</button>';
-        html += '<div class="felt-acts"><button type="button" class="btn' + (slot.easy ? ' gold' : '') + '" data-act="c-easy">EASY MODE</button>'
-          + '<button type="button" class="btn" data-act="c-clear">CLEAR BETS</button></div>';
-        if (slot.easy) html += '<p class="easy-tip">Easy Mode lights Pass Line, Field, and Place 6 & 8. Pass wins on 7 or 11 come-out, then on the point before 7.</p>';
-        html += F.rackHtml(slot.chip);
-        html += '<div class="craps-grid">'
+        var stage = '<div class="dome" id="dome"><div class="die red" id="cd1" style="left:28%;top:38%">?</div><div class="die" id="cd2" style="left:58%;top:42%">?</div></div>'
+          + '<div class="hand-lab">PUCK ' + (s.point ? 'ON ' + s.point : 'OFF') + (slot.lastDice ? ' · LAST ' + slot.lastDice[0] + '+' + slot.lastDice[1] + '=' + (slot.lastDice[0] + slot.lastDice[1]) : '') + '</div>'
+          + '<button type="button" class="pushroll" data-act="c-roll">PUSH TO ROLL</button>'
+          + '<div class="felt-acts"><button type="button" class="btn' + (slot.easy ? ' gold' : '') + '" data-act="c-easy">EASY MODE</button>'
+          + '<button type="button" class="btn" data-act="c-clear">CLEAR BETS</button></div>'
+          + (slot.easy ? '<p class="easy-tip">Easy Mode lights Pass Line, Field, and Place 6 & 8. Pass wins on 7 or 11 come-out, then on the point before 7.</p>' : '');
+        var panel = F.rackHtml(slot.chip)
+          + '<div class="craps-grid">'
           + betBtn('pass', 'PASS LINE', s.pass, slot.easy)
           + betBtn('dont', 'DON\'T PASS', s.dont, false)
           + betBtn('field', 'FIELD', s.field, slot.easy)
@@ -56,6 +56,7 @@
           + betBtn('h8', 'HARD 8  9:1', s.hard[8], false)
           + betBtn('h10', 'HARD 10  7:1', s.hard[10], false)
           + '</div>';
+        html += F.splitPlay(stage, panel);
         return html;
       }
       function betBtn(id, label, amt, lit) {
@@ -70,7 +71,8 @@
         F.paintMeters(api, slot, live, slot.lastWin);
         F.$('floorBody').className = 'floor-body';
         F.$('floorBody').innerHTML = body();
-        setStatus(s.point ? 'POINT ' + s.point + ' · PUSH TO ROLL' : 'COME OUT · PUSH TO ROLL');
+        if (slot.lastNote) setStatus(slot.lastNote);
+        else setStatus(s.point ? 'POINT ' + s.point + ' · PUSH TO ROLL' : 'COME OUT · PUSH TO ROLL');
         if (slot.lastDice) {
           if (F.$('cd1')) F.$('cd1').textContent = slot.lastDice[0];
           if (F.$('cd2')) F.$('cd2').textContent = slot.lastDice[1];
@@ -122,16 +124,16 @@
         api.wait(api.FAST ? 20 : 500).then(function () {
           if (!slot.round) { busy = false; return; }
           slot.lastDice = dice;
-          if (d1) { d1.classList.remove('rolling'); d1.textContent = dice[0]; }
-          if (d2) { d2.classList.remove('rolling'); d2.textContent = dice[1]; }
+          if (d1) { d1.classList.remove('rolling'); d1.classList.add('land'); d1.textContent = dice[0]; d1.style.left = (22 + Math.random() * 18) + '%'; d1.style.top = (32 + Math.random() * 16) + '%'; }
+          if (d2) { d2.classList.remove('rolling'); d2.classList.add('land'); d2.textContent = dice[1]; d2.style.left = (52 + Math.random() * 18) + '%'; d2.style.top = (34 + Math.random() * 16) + '%'; }
           var beforeOdds = (s.passOdds || 0) + (s.dontOdds || 0);
           var result = M.resolveCraps(s, dice);
           slot.slip = result.keep;
           slot.round = null;
           busy = false;
           var kind = F.settle(api, slot, result.payout, 'Craps ' + result.total + ' ' + result.notes.join(', '));
+          slot.lastNote = dice[0] + '+' + dice[1] + '=' + result.total + ' · ' + (result.notes.join(' · ') || 'No decision');
           render();
-          setStatus(dice[0] + '+' + dice[1] + '=' + result.total + ' · ' + (result.notes.join(' · ') || 'No decision') + (beforeOdds ? '' : ''));
           if (kind === 'handpay') F.openHandpay(api, slot, render);
         });
       }

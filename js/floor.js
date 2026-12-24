@@ -5,6 +5,10 @@
   function $(id) { return document.getElementById(id); }
   function num(v) { return Number.isFinite(v) ? v : 0; }
 
+  function splitPlay(stage, panel) {
+    return '<div class="split-play"><div class="play-stage">' + stage + '</div><div class="play-panel">' + panel + '</div></div>';
+  }
+
   function chrome(title) {
     return ''
       + '<div id="cabinet" class="floor-cab">'
@@ -170,6 +174,7 @@
     CHIPS: CHIPS,
     $: $,
     chrome: chrome,
+    splitPlay: splitPlay,
     cardHtml: cardHtml,
     rackHtml: rackHtml,
     paintMeters: paintMeters,

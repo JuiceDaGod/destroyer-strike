@@ -50,26 +50,25 @@
 
       function body() {
         var html = '<div class="floor-status" id="floorStatus"></div>';
-        html += payRows();
-        html += '<div class="hand-row">';
+        var stage = payRows() + '<div class="hand-row">';
         for (var i = 0; i < 5; i++) {
           var c = slot.cards[i];
-          html += '<button type="button" class="vp-card" data-act="vp-hold" data-i="' + i + '">'
+          stage += '<button type="button" class="vp-card" data-act="vp-hold" data-i="' + i + '">'
             + F.cardHtml(c, slot.held[i] ? 'held' : '')
             + (slot.held[i] ? '<span class="held-banner">HELD</span>' : '')
             + '</button>';
         }
-        html += '</div>';
-        html += '<div class="game-acts">'
+        stage += '</div><div class="rules-strip">Royal Flush pays 4,000 credits at 5 coins · Tap a card to HOLD</div>';
+        var panel = '<div class="game-acts">'
           + '<button type="button" class="btn" data-act="vp-var">'+ NAMES[slot.variant] + '</button>'
           + '<button type="button" class="btn" data-act="vp-den">' + api.money(slot.denom) + '</button>'
           + '<button type="button" class="btn" data-act="vp-coin">BET ' + slot.coins + '</button>'
-          + '</div>';
-        html += '<div class="felt-acts">'
+          + '</div>'
+          + '<div class="felt-acts">'
           + '<button type="button" class="btn gold" data-act="vp-deal">' + (slot.round ? 'DRAW' : 'DEAL') + '</button>'
           + '<button type="button" class="btn" data-act="vp-max">MAX BET</button>'
           + '</div>';
-        html += '<div class="rules-strip">Royal Flush pays 4,000 credits at 5 coins · Tap a card to HOLD</div>';
+        html += F.splitPlay(stage, panel);
         return html;
       }
       function render() {

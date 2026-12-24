@@ -472,6 +472,14 @@
           + (mod.note ? '<span class="note">' + mod.note + '</span>' : '')
           + '<span class="flag">COMING SOON</span></div>';
       }
+      if (mod.practice) {
+        return '<button type="button" class="tile live practice" data-game="' + mod.id + '">'
+          + '<i class="bulbs"></i>'
+          + '<span class="name">' + mod.name + '</span>'
+          + '<span class="note">' + (mod.note || '') + '</span>'
+          + '<span class="bal">No wallet · no credits</span>'
+          + '<span class="flag">PRACTICE · NO MONEY</span></button>';
+      }
       var bal = st && st.machine > 0 ? money(st.machine) + ' credits' : 'Credits empty';
       var flag = st && (st.round || st.handpay) ? 'ROUND IN PLAY' : 'OPEN';
       return '<button type="button" class="tile live" data-game="' + mod.id + '">'
@@ -511,6 +519,7 @@
     var mod = VE.byId(id);
     if (!mod || !mod.available) return;
     sndClick();
+    if (mod.practice) { enterGame(id); return; }
     ensureGame(id);
     var st = S.games[id];
     if (st.round || st.handpay || st.machine > 0) enterGame(id);
@@ -546,6 +555,7 @@
   }
   function anyLockedRound() {
     return VE.all().some(function (mod) {
+      if (mod.practice) return false;
       var st = S.games[mod.id];
       return st && (st.round || st.handpay);
     });
@@ -555,6 +565,7 @@
   }
   function requestLeave() {
     if (!seated || !ctrl) { showLobby(); return; }
+    if (VE.byId(seated) && VE.byId(seated).practice) { finishLeave(); return; }
     settleSeat();
     if (S.games[seated] && S.games[seated].handpay) { refresh(); return; }
     if (!ctrl.canLeave()) { toast('Finish this round'); return; }
@@ -860,6 +871,7 @@
   function resumeId() {
     var found = null;
     VE.all().forEach(function (mod) {
+      if (mod.practice) return;
       var st = S.games[mod.id];
       if (st && (st.handpay || (st.round && st.round.phase))) found = mod.id;
     });
@@ -993,6 +1005,14 @@
         return;
       }
       if (!seated) return;
+      if (VE.byId(seated) && VE.byId(seated).practice) {
+        if (ctrl) ctrl.shutdown();
+        ctrl = null;
+        seated = null;
+        showLobby();
+        if (!history.state || history.state.ve !== 'lobby') history.pushState({ ve: 'lobby' }, '');
+        return;
+      }
       settleSeat();
       if (S.games[seated] && S.games[seated].handpay) { refresh(); return; }
       if (ctrl && !ctrl.canLeave()) {

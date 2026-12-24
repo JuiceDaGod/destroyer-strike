@@ -201,6 +201,86 @@ eq('fold still pays ante bonus SF 5:1', tcpFold.payout, 5000);
 const noQual = M.settleThreeCard([C(10), C(8, 1), C(3)], [C(11), C(7, 1), C(2, 2)], { ante: 1000 }, true);
 eq('dealer no qualify pays ante and returns play', noQual.payout, 3000);
 
+/* Cosmic Crash */
+eq('cosmic crash straight 25:1 plus stake', M.cosmicPays({ type: 'straight', n: 17, amount: 100 }, 17, { crashed: true }), 2600);
+eq('cosmic locked 50x pays 50:1 plus stake', M.cosmicPays({ type: 'straight', n: 17, amount: 100 }, 17, { crashed: false, multiplier: 50, multNumber: 17 }), 5100);
+eq('cosmic other straight stays 35:1', M.cosmicPays({ type: 'straight', n: 8, amount: 100 }, 8, { crashed: false, multiplier: 50, multNumber: 17 }), 3600);
+eq('cosmic red stays even money', M.cosmicPays({ type: 'red', amount: 100 }, 1, { crashed: true }), 200);
+eq('cosmic miss pays 0', M.cosmicPays({ type: 'straight', n: 17, amount: 100 }, 8, { crashed: false, multiplier: 80, multNumber: 17 }), 0);
+ok('cosmic crash point at least 1', M.cosmicCrashPoint(function () { return 0; }) === 1);
+ok('cosmic pocket is 0-36', (function () {
+  var p = M.cosmicPocket(function () { return 0.999; });
+  return p >= 0 && p <= 36;
+})());
+eq('settle cosmic crash uses 25:1', M.settleCosmic([{ type: 'straight', n: 4, amount: 100 }, { type: 'red', amount: 100 }], 4, { crashed: true }).payout, 2600);
+
+/* Double Spin Roulette */
+eq('bonus pocket pays 11:1 plus stake', M.doubleSpinPays({ type: 'bonus', amount: 100 }, 'BONUS'), 1200);
+eq('bonus bet loses on a number', M.doubleSpinPays({ type: 'bonus', amount: 100 }, 17), 0);
+eq('straight still 35:1 on double spin', M.doubleSpinPays({ type: 'straight', n: 17, amount: 100 }, 17), 3600);
+ok('bonus pocket can land', M.doubleSpinPocket(function () { return 0; }) === 'BONUS');
+ok('american 00 still on double spin', M.doubleSpinPocket(function () { return 0.999; }) === '00' || M.doubleSpinPocket(function () { return 0.99; }) !== 'BONUS');
+eq('double spin both rings double a straight', M.doubleSpinBonusPays({ type: 'straight', n: 17, amount: 100 }, 17, 17), 7200);
+eq('double spin one ring pays standard', M.doubleSpinBonusPays({ type: 'straight', n: 17, amount: 100 }, 17, 5), 3600);
+eq('bonus one ring 120:1', M.doubleSpinBonusPays({ type: 'bonus', amount: 100 }, 'BONUS', 8), 12100);
+eq('bonus both rings 1200:1', M.doubleSpinBonusPays({ type: 'bonus', amount: 100 }, 'BONUS', 'BONUS'), 120100);
+eq('settle first bonus only pays bonus bets', M.settleDoubleSpin([{ type: 'bonus', amount: 100 }, { type: 'red', amount: 100 }], 'BONUS').payout, 1200);
+
+/* Crapless Craps */
+ok('crapless 2 is a point', M.craplessPoint(2) && M.craplessPoint(3) && M.craplessPoint(11) && M.craplessPoint(12));
+ok('crapless 7 is not a point', !M.craplessPoint(7));
+const cl2 = M.resolveCrapless({ pass: 1000, place: {}, hard: {}, point: 0 }, [1, 1]);
+eq('crapless come-out 2 sets the point', cl2.point, 2);
+eq('crapless come-out 2 does not pay pass yet', cl2.payout, 0);
+const cl3 = M.resolveCrapless({ pass: 1000, place: {}, hard: {}, point: 0 }, [1, 2]);
+eq('crapless come-out 3 sets the point', cl3.point, 3);
+const cl11 = M.resolveCrapless({ pass: 1000, place: {}, hard: {}, point: 0 }, [5, 6]);
+eq('crapless come-out 11 sets the point', cl11.point, 11);
+const cl12 = M.resolveCrapless({ pass: 1000, place: {}, hard: {}, point: 0 }, [6, 6]);
+eq('crapless come-out 12 sets the point', cl12.point, 12);
+const cl7 = M.resolveCrapless({ pass: 1000, place: {}, hard: {}, point: 0 }, [3, 4]);
+eq('crapless come-out 7 wins pass', cl7.payout, 2000);
+ok('crapless come-out 7 stays off', cl7.point === 0);
+eq('crapless odds 2 pay 6:1', M.craplessOddsPay(2, 1000), 7000);
+eq('crapless odds 12 pay 6:1', M.craplessOddsPay(12, 1000), 7000);
+eq('crapless odds 3 pay 3:1', M.craplessOddsPay(3, 1000), 4000);
+eq('crapless odds 11 pay 3:1', M.craplessOddsPay(11, 1000), 4000);
+eq('crapless place 2 pays 11:2', M.craplessPlacePay(2, 200), 200 + 1100);
+eq('crapless place 12 pays 11:2', M.craplessPlacePay(12, 200), 200 + 1100);
+eq('crapless place 3 pays 11:4', M.craplessPlacePay(3, 400), 400 + 1100);
+eq('crapless place 11 pays 11:4', M.craplessPlacePay(11, 400), 400 + 1100);
+const clMake2 = M.resolveCrapless({ pass: 1000, passOdds: 1000, place: { 2: 200 }, hard: {}, point: 2 }, [1, 1]);
+eq('crapless made point 2 pays pass and 6:1 odds', clMake2.payout, 2000 + 7000 + 1300);
+ok('crapless made point clears', clMake2.point === 0);
+const clOut = M.resolveCrapless({ pass: 1000, passOdds: 1000, place: { 2: 200, 6: 600 }, hard: {}, point: 2 }, [3, 4]);
+eq('crapless seven out loses pass place and odds', clOut.payout, 0);
+ok('crapless seven out clears the point', clOut.point === 0);
+
+/* Blackjack Trainer basic strategy */
+function UP(r) { return { r: r, s: 0 }; }
+function P(a, b) { return [{ r: a, s: 0 }, { r: b, s: 1 }]; }
+eq('always split aces', M.bjTrainerAdvice(P(1, 1), UP(10), { h17: true }).action, 'split');
+eq('always split 8s', M.bjTrainerAdvice(P(8, 8), UP(10), { h17: true }).action, 'split');
+eq('hit 12 vs 2', M.bjTrainerAdvice(P(10, 2), UP(2), { h17: true }).action, 'hit');
+eq('hit 12 vs 3', M.bjTrainerAdvice(P(10, 2), UP(3), { h17: true }).action, 'hit');
+eq('stand 12 vs 4', M.bjTrainerAdvice(P(10, 2), UP(4), { h17: true }).action, 'stand');
+eq('double 11 vs 10', M.bjTrainerAdvice(P(6, 5), UP(10), { h17: true }).action, 'double');
+eq('H17 hit 11 vs ace', M.bjTrainerAdvice(P(6, 5), UP(1), { h17: true }).action, 'hit');
+eq('S17 double 11 vs ace', M.bjTrainerAdvice(P(6, 5), UP(1), { h17: false }).action, 'double');
+eq('S17 stand soft 18 vs 2', M.bjTrainerAdvice(P(1, 7), UP(2), { h17: false }).action, 'stand');
+eq('H17 double soft 18 vs 2', M.bjTrainerAdvice(P(1, 7), UP(2), { h17: true }).action, 'double');
+eq('stand soft 18 vs 7', M.bjTrainerAdvice(P(1, 7), UP(7), { h17: true }).action, 'stand');
+eq('stand soft 18 vs 8', M.bjTrainerAdvice(P(1, 7), UP(8), { h17: true }).action, 'stand');
+eq('hit soft 18 vs 9', M.bjTrainerAdvice(P(1, 7), UP(9), { h17: true }).action, 'hit');
+eq('hit soft 18 vs 10', M.bjTrainerAdvice(P(1, 7), UP(10), { h17: true }).action, 'hit');
+eq('hit soft 18 vs ace', M.bjTrainerAdvice(P(1, 7), UP(1), { h17: true }).action, 'hit');
+eq('surrender 16 vs 10', M.bjTrainerAdvice(P(10, 6), UP(10), { h17: true }).action, 'surrender');
+eq('never split tens', M.bjTrainerAdvice(P(10, 13), UP(6), { h17: true }).action, 'stand');
+ok('trainer deal returns two cards and an upcard', (function () {
+  var d = M.bjTrainerDeal('all');
+  return d.player.length === 2 && d.dealer && d.dealer.r;
+})());
+
 /* Hand pay threshold */
 ok('hand pay at $2,000', M.isHandPay(200000));
 ok('not a hand pay at $1,999.99', !M.isHandPay(199999));
