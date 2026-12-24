@@ -1,6 +1,7 @@
 /* Core rules and payouts for the Vegas Experience floor games.
    node sim/games-test.js */
 const M = require('../games/casino-math.js');
+require('../games/floor-bets.js');
 const D = require('../games/destroyer-math.js');
 
 let failed = 0;
@@ -87,6 +88,9 @@ eq('split 17:1', M.roulettePays({ type: 'split', nums: [17, 18], amount: 100 }, 
 eq('street 11:1', M.roulettePays({ type: 'street', nums: [1, 2, 3], amount: 100 }, 2), 1200);
 eq('corner 8:1', M.roulettePays({ type: 'corner', nums: [1, 2, 4, 5], amount: 100 }, 5), 900);
 eq('six line 5:1', M.roulettePays({ type: 'six', nums: [1, 2, 3, 4, 5, 6], amount: 100 }, 6), 600);
+eq('trio 11:1', M.roulettePays({ type: 'trio', nums: [0, 1, 2], amount: 100 }, 2), 1200);
+eq('top line 6:1', M.roulettePays({ type: 'basket', nums: [0, '00', 1, 2, 3], amount: 100 }, '00'), 700);
+eq('zero split 17:1', M.roulettePays({ type: 'split', nums: [0, 1], amount: 100 }, 0), 1800);
 eq('red even money', M.roulettePays({ type: 'red', amount: 100 }, 1), 200);
 eq('zero kills even money', M.roulettePays({ type: 'red', amount: 100 }, 0), 0);
 eq('dozen 2:1', M.roulettePays({ type: 'dozen', n: 2, amount: 100 }, 15), 300);
@@ -202,17 +206,31 @@ const noQual = M.settleThreeCard([C(10), C(8, 1), C(3)], [C(11), C(7, 1), C(2, 2
 eq('dealer no qualify pays ante and returns play', noQual.payout, 3000);
 
 /* Cosmic Crash */
-eq('cosmic crash straight 25:1 plus stake', M.cosmicPays({ type: 'straight', n: 17, amount: 100 }, 17, { crashed: true }), 2600);
+eq('cosmic crash straight stays 35:1 plus stake', M.cosmicPays({ type: 'straight', n: 17, amount: 100 }, 17, { crashed: true }), 3600);
 eq('cosmic locked 50x pays 50:1 plus stake', M.cosmicPays({ type: 'straight', n: 17, amount: 100 }, 17, { crashed: false, multiplier: 50, multNumber: 17 }), 5100);
+eq('cosmic locked 100x pays 100:1 plus stake', M.cosmicPays({ type: 'straight', n: 17, amount: 100 }, 17, { crashed: false, multiplier: 100, multNumber: 17 }), 10100);
+eq('cosmic locked 1050x pays 1050:1 plus stake', M.cosmicPays({ type: 'straight', n: 4, amount: 100 }, 4, { crashed: false, multiplier: 1050, multNumber: 4 }), 105100);
 eq('cosmic other straight stays 35:1', M.cosmicPays({ type: 'straight', n: 8, amount: 100 }, 8, { crashed: false, multiplier: 50, multNumber: 17 }), 3600);
 eq('cosmic red stays even money', M.cosmicPays({ type: 'red', amount: 100 }, 1, { crashed: true }), 200);
 eq('cosmic miss pays 0', M.cosmicPays({ type: 'straight', n: 17, amount: 100 }, 8, { crashed: false, multiplier: 80, multNumber: 17 }), 0);
-ok('cosmic crash point at least 1', M.cosmicCrashPoint(function () { return 0; }) === 1);
+ok('cosmic start multiplier is 40-50', (function () {
+  var a = M.cosmicStartMult(function () { return 0; });
+  var b = M.cosmicStartMult(function () { return 0.999; });
+  return a === 40 && b === 50;
+})());
+ok('cosmic crash point starts at 55 or higher', M.cosmicCrashPoint(function () { return 0; }) >= 55);
+ok('cosmic crash can exceed 1000', M.cosmicCrashPoint(function () { return 0.999; }) >= 1000);
+ok('cosmic max is at least 1500', M.COSMIC_MAX >= 1500);
 ok('cosmic pocket is 0-36', (function () {
   var p = M.cosmicPocket(function () { return 0.999; });
   return p >= 0 && p <= 36;
 })());
-eq('settle cosmic crash uses 25:1', M.settleCosmic([{ type: 'straight', n: 4, amount: 100 }, { type: 'red', amount: 100 }], 4, { crashed: true }).payout, 2600);
+eq('settle cosmic crash keeps straight 35:1', M.settleCosmic([{ type: 'straight', n: 4, amount: 100 }, { type: 'red', amount: 100 }], 4, { crashed: true }).payout, 3600);
+eq('cosmic split stays 17:1 on crash', M.cosmicPays({ type: 'split', nums: [4, 5], amount: 100 }, 4, { crashed: true }), 1800);
+eq('cosmic corner stays 8:1 when locked elsewhere', M.cosmicPays({ type: 'corner', nums: [1, 2, 4, 5], amount: 100 }, 5, { crashed: false, multiplier: 80, multNumber: 17 }), 900);
+eq('cosmic street stays 11:1', M.cosmicPays({ type: 'street', nums: [1, 2, 3], amount: 100 }, 2, { crashed: false, multiplier: 80, multNumber: 17 }), 1200);
+eq('cosmic six stays 5:1', M.cosmicPays({ type: 'six', nums: [1, 2, 3, 4, 5, 6], amount: 100 }, 6, { crashed: true }), 600);
+eq('cosmic trio stays 11:1', M.cosmicPays({ type: 'trio', nums: [0, 1, 2], amount: 100 }, 1, { crashed: true }), 1200);
 
 /* Double Spin Roulette */
 eq('bonus pocket pays 11:1 plus stake', M.doubleSpinPays({ type: 'bonus', amount: 100 }, 'BONUS'), 1200);
@@ -225,6 +243,13 @@ eq('double spin one ring pays standard', M.doubleSpinBonusPays({ type: 'straight
 eq('bonus one ring 120:1', M.doubleSpinBonusPays({ type: 'bonus', amount: 100 }, 'BONUS', 8), 12100);
 eq('bonus both rings 1200:1', M.doubleSpinBonusPays({ type: 'bonus', amount: 100 }, 'BONUS', 'BONUS'), 120100);
 eq('settle first bonus only pays bonus bets', M.settleDoubleSpin([{ type: 'bonus', amount: 100 }, { type: 'red', amount: 100 }], 'BONUS').payout, 1200);
+eq('double spin split 17:1', M.doubleSpinPays({ type: 'split', nums: [17, 18], amount: 100 }, 18), 1800);
+eq('double spin street 11:1', M.doubleSpinPays({ type: 'street', nums: [1, 2, 3], amount: 100 }, 2), 1200);
+eq('double spin corner 8:1', M.doubleSpinPays({ type: 'corner', nums: [1, 2, 4, 5], amount: 100 }, 5), 900);
+eq('double spin six 5:1', M.doubleSpinPays({ type: 'six', nums: [1, 2, 3, 4, 5, 6], amount: 100 }, 6), 600);
+eq('double spin top line 6:1', M.doubleSpinPays({ type: 'basket', nums: [0, '00', 1, 2, 3], amount: 100 }, 3), 700);
+eq('double spin bonus doubles a corner on both rings', M.doubleSpinBonusPays({ type: 'corner', nums: [1, 2, 4, 5], amount: 100 }, 5, 5), 1800);
+eq('double spin bonus pays a split on one ring', M.doubleSpinBonusPays({ type: 'split', nums: [17, 18], amount: 100 }, 17, 4), 1800);
 
 /* Crapless Craps */
 ok('crapless 2 is a point', M.craplessPoint(2) && M.craplessPoint(3) && M.craplessPoint(11) && M.craplessPoint(12));
@@ -280,6 +305,48 @@ ok('trainer deal returns two cards and an upcard', (function () {
   var d = M.bjTrainerDeal('all');
   return d.player.length === 2 && d.dealer && d.dealer.r;
 })());
+
+/* Expanded craps */
+ok('come bet travels to 6', (function () {
+  var r = M.resolveCraps({ pass: 1000, come: [{ amount: 500, point: 0, odds: 0 }], place: {}, hard: {}, point: 5 }, [3, 3]);
+  return r.keep.come.length === 1 && r.keep.come[0].point === 6;
+})());
+eq('come 7 wins even money', M.resolveCraps({ come: [{ amount: 500, point: 0, odds: 0 }], place: {}, hard: {}, point: 5 }, [3, 4]).payout, 1000);
+eq('buy 4 pays true 2:1 minus 5% vig', M.buyPay(4, 1000, false), 1000 + 2000 - 100);
+eq('lay 4 pays 1:2 minus 5% vig', M.layPay(4, 1000), 1000 + 500 - 25);
+eq('yo 11 pays 15:1 plus stake', M.resolveCraps({ yo: 100, place: {}, hard: {}, point: 0 }, [5, 6]).payout, 1600);
+eq('aces pays 30:1 plus stake', M.resolveCraps({ aces: 100, place: {}, hard: {}, point: 0 }, [1, 1]).payout, 3100);
+eq('horn hits boxcars', M.hornPay(12, 400), 100 + 100 * 30);
+eq('C&E yo half pays 15:1', M.cePay(11, 200), 100 + 100 * 15);
+eq('big 6 pays 1:1', M.resolveCraps({ big6: 500, place: {}, hard: {}, point: 8 }, [3, 3]).payout, 1000);
+ok('ATS all small tracks a 2', (function () {
+  var r = M.resolveCraps({ atsSmall: { bet: 100, hits: {} }, place: {}, hard: {}, point: 0 }, [1, 1]);
+  return r.keep.atsSmall.bet === 100 && r.keep.atsSmall.hits[2];
+})());
+eq('ATS all small pays 30:1 when complete', (function () {
+  var slip = { atsSmall: { bet: 100, hits: { 2: 1, 3: 1, 4: 1, 5: 1 } }, place: {}, hard: {}, point: 8 };
+  return M.resolveCraps(slip, [3, 3]).payout;
+})(), 3100);
+eq('crapless buy 2 pays 6:1 minus vig', M.buyPay(2, 100, true), 100 + 600 - 30);
+
+/* Side bets */
+eq('perfect pair 25:1', M.perfectPairsPay([{ r: 8, s: 1 }, { r: 8, s: 1 }]), 25);
+eq('colored pair 12:1', M.perfectPairsPay([{ r: 8, s: 1 }, { r: 8, s: 2 }]), 12);
+eq('mixed pair 6:1', M.perfectPairsPay([{ r: 8, s: 0 }, { r: 8, s: 1 }]), 6);
+eq('21+3 suited trips 100', M.twentyOnePlusThree([{ r: 7, s: 1 }, { r: 7, s: 1 }], { r: 7, s: 1 }), 100);
+eq('21+3 flush 5', M.twentyOnePlusThree([{ r: 2, s: 1 }, { r: 9, s: 1 }], { r: 5, s: 1 }), 5);
+eq('pot of gold 3-card bust 1:1', M.potOfGoldPay([{ r: 10, s: 0 }, { r: 6, s: 1 }, { r: 8, s: 2 }]), 1);
+eq('dragon natural win 1:1', M.dragonBonusPay({ outcome: 'player', playerTotal: 9, bankerTotal: 7, player: [{}, {}], banker: [{}, {}] }, 'player'), 1);
+eq('dragon win by 9 pays 30', M.dragonBonusPay({ outcome: 'banker', playerTotal: 0, bankerTotal: 9, player: [{}, {}, {}], banker: [{}, {}, {}] }, 'banker'), 30);
+ok('6 card bonus finds a flush or better', M.sixCardBonusPay(
+  [{ r: 2, s: 1 }, { r: 5, s: 1 }, { r: 9, s: 1 }],
+  [{ r: 11, s: 1 }, { r: 13, s: 1 }, { r: 3, s: 0 }]
+) >= 20);
+eq('vegas star alias pays 40:1', M.bigSixPay('star', M.BIG_SIX.indexOf('logo'), 100), 4100);
+eq('player dragon included in baccarat settle', M.settleBaccarat({
+  outcome: 'player', playerTotal: 9, bankerTotal: 4, player: [{ r: 4 }, { r: 5 }], banker: [{ r: 2 }, { r: 2 }],
+  playerPair: false, bankerPair: true
+}, { playerDragon: 100 }, 'commission').payout, 200);
 
 /* Hand pay threshold */
 ok('hand pay at $2,000', M.isHandPay(200000));

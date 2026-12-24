@@ -64,7 +64,7 @@ Denominations are 1¢, 5¢, 25¢, $1, and $5. A prize of $2,000 or more on one g
 
 The service worker cache is `vegas-experience-v9`, so an installed copy picks up this floor.
 
-`node sim/games-test.js` checks the table-game rules, payouts, Push 22, third-card baccarat, Cosmic Crash lock-in vs crash 25:1, Double Spin bonus 11:1 and concentric double wins, Crapless Craps points on 2/3/11/12, Blackjack Trainer basic strategy, and the $2,000 hand-pay threshold.
+`node sim/games-test.js` checks the table-game rules, payouts, Push 22, third-card baccarat, Cosmic Crash lock-in from 40× and crash-before-lock straights at 35:1, Double Spin bonus 11:1 and concentric double wins, Crapless Craps points on 2/3/11/12, Blackjack Trainer basic strategy, and the $2,000 hand-pay threshold.
 
 `node sim/ui-audit.js` opens the lobby and every game at phone and tablet sizes, checks scrolling, chips, and that a round can finish.
 

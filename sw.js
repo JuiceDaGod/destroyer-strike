@@ -1,4 +1,4 @@
-const CACHE = 'vegas-experience-v9';
+const CACHE = 'vegas-experience-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -10,10 +10,12 @@ const ASSETS = [
   './js/upcoming.js',
   './js/floor.js',
   './js/roulette-ui.js',
+  './js/chip-dnd.js',
   './js/app.js',
   './games/destroyer-math.js',
   './games/destroyer-strike.js',
   './games/casino-math.js',
+  './games/floor-bets.js',
   './games/blackjack-core.js',
   './games/blackjack.js',
   './games/blackjack-trainer.js',

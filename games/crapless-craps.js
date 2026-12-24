@@ -11,21 +11,24 @@
     available: true,
     order: 25.5,
     fresh: function () {
-      return F.freshBase({ slip: emptySlip(), lastSlip: null });
+      return F.freshBase({ tab: 'main', slip: M.emptyCrapsSlip(true), lastSlip: null });
     },
     normalize: function (st) {
-      return F.normalizeBase(st, function (s) { s.slip = s.slip || emptySlip(); });
+      return F.normalizeBase(st, function (s) {
+        s.slip = Object.assign(M.emptyCrapsSlip(true), s.slip || {});
+        s.tab = s.tab === 'props' ? 'props' : 'main';
+      });
     },
     mount: function (api) {
       var slot = api.gs();
       var busy = false;
       function canLeave() { return !slot.handpay && !busy; }
       function setStatus(msg) { var el = F.$('floorStatus'); if (el) el.textContent = msg; }
-      function liveTotal(s) {
-        s = s || slot.slip;
-        return (s.pass || 0) + (s.passOdds || 0) + (s.field || 0) + (s.any7 || 0) + (s.anyCraps || 0)
-          + PLACES.reduce(function (a, n) { return a + (s.place[n] || 0); }, 0)
-          + [4, 6, 8, 10].reduce(function (a, n) { return a + (s.hard[n] || 0); }, 0);
+      function comeAmt(list, point) {
+        return (list || []).reduce(function (a, c) { return a + ((point == null ? !c.point : c.point === point) ? (c.amount || 0) : 0); }, 0);
+      }
+      function comeOddsAmt(list, point) {
+        return (list || []).reduce(function (a, c) { return a + (c.point === point ? (c.odds || 0) : 0); }, 0);
       }
 
       function body() {
@@ -38,36 +41,70 @@
           + '<button type="button" class="puck' + (s.point ? ' on' : '') + '" id="crapsPuck" aria-label="Puck ' + (s.point ? 'ON ' + s.point : 'OFF') + '">' + (s.point ? 'ON' : 'OFF') + (s.point ? '<small>' + s.point + '</small>' : '') + '</button></div>'
           + '<div class="hand-lab">PUCK ' + (s.point ? 'ON ' + s.point : 'OFF') + (slot.lastDice ? ' · LAST ' + slot.lastDice[0] + '+' + slot.lastDice[1] + '=' + (slot.lastDice[0] + slot.lastDice[1]) : '') + '</div>'
           + '<div class="rules-strip">Odds: 2/12 6:1 · 3/11 3:1 · 4/10 2:1 · 5/9 3:2 · 6/8 6:5</div>';
-        var panel = '<div class="craps-grid">'
+        var panel = '<div class="felt-tabs">'
+          + '<button type="button" class="btn' + (slot.tab !== 'props' ? ' gold' : '') + '" data-act="cl-tab" data-id="main">MAIN FELT</button>'
+          + '<button type="button" class="btn' + (slot.tab === 'props' ? ' gold' : '') + '" data-act="cl-tab" data-id="props">PROPS & HARDWAYS</button>'
+          + '</div>';
+        panel += slot.tab === 'props' ? propsHtml(s) : mainHtml(s);
+        html += F.splitPlay(stage, panel);
+        return html;
+      }
+      function mainHtml(s) {
+        var html = '<div class="craps-grid">'
           + betBtn('pass', 'PASS LINE', s.pass)
+          + betBtn('come', 'COME', comeAmt(s.come))
           + betBtn('passOdds', 'PASS ODDS', s.passOdds)
           + betBtn('field', 'FIELD', s.field)
-          + betBtn('any7', 'ANY 7  4:1', s.any7)
-          + betBtn('anyCraps', 'ANY CRAPS 7:1', s.anyCraps)
-          + PLACES.map(function (n) { return betBtn('p' + n, 'PLACE ' + n + '  ' + PLACE_LAB[n], s.place[n]); }).join('')
+          + betBtn('big6', 'BIG 6  1:1', s.big6)
+          + betBtn('big8', 'BIG 8  1:1', s.big8)
+          + '</div><div class="hand-lab">PLACE · ALL 10 POINTS</div><div class="craps-grid">';
+        PLACES.forEach(function (n) { html += betBtn('p' + n, 'PLACE ' + n + '  ' + PLACE_LAB[n], s.place[n]); });
+        html += '</div><div class="hand-lab">BUY · TRUE ODDS · 5% VIG ON WIN</div><div class="craps-grid">';
+        PLACES.forEach(function (n) { html += betBtn('b' + n, 'BUY ' + n, s.buy[n]); });
+        html += '</div>';
+        (s.come || []).filter(function (c) { return c.point; }).forEach(function (c) {
+          html += '<div class="craps-grid">' + betBtn('comept' + c.point, 'COME ' + c.point, c.amount)
+            + betBtn('comeodds' + c.point, 'COME ' + c.point + ' ODDS', c.odds) + '</div>';
+        });
+        return html;
+      }
+      function propsHtml(s) {
+        return '<div class="craps-grid">'
           + betBtn('h4', 'HARD 4  7:1', s.hard[4])
           + betBtn('h6', 'HARD 6  9:1', s.hard[6])
           + betBtn('h8', 'HARD 8  9:1', s.hard[8])
           + betBtn('h10', 'HARD 10  7:1', s.hard[10])
+          + betBtn('any7', 'ANY 7  4:1', s.any7)
+          + betBtn('anyCraps', 'ANY CRAPS 7:1', s.anyCraps)
+          + betBtn('ce', 'C & E', s.ce)
+          + betBtn('horn', 'HORN', s.horn)
+          + betBtn('whirl', 'WHIRL / WORLD', s.whirl)
+          + betBtn('aces', 'ACES 2  30:1', s.aces)
+          + betBtn('aceDeuce', 'ACE-DEUCE 3  15:1', s.aceDeuce)
+          + betBtn('yo', 'YO 11  15:1', s.yo)
+          + betBtn('boxcars', 'BOXCARS 12  30:1', s.boxcars)
+          + betBtn('atsSmall', 'ALL SMALL  30:1', s.atsSmall && s.atsSmall.bet)
+          + betBtn('atsTall', 'ALL TALL  30:1', s.atsTall && s.atsTall.bet)
+          + betBtn('atsAll', 'MAKE \'EM ALL  150:1', s.atsAll && s.atsAll.bet)
           + '</div>';
-        html += F.splitPlay(stage, panel);
-        return html;
       }
       function betBtn(id, label, amt) {
-        return '<button type="button" class="bet-spot' + (amt ? ' on' : '') + '" data-act="cl-bet" data-id="' + id + '"><span class="spot-lab">' + label + '</span>' + F.betChip(amt) + '</button>';
+        return '<button type="button" class="bet-spot' + (amt ? ' on' : '') + '" data-act="cl-bet" data-id="' + id + '" data-dnd-spot="' + id + '" data-dnd-label="' + label + '"><span class="spot-lab">' + label + '</span>' + F.betChip(amt, id) + '</button>';
       }
       function actions() {
         return F.rackHtml(slot.chip)
-          + '<div class="felt-acts"><button type="button" class="btn" data-act="cl-clear">CLEAR BETS</button></div>'
+          + '<div class="felt-acts"><button type="button" class="btn' + (slot.slip.working ? ' gold' : '') + '" data-act="cl-work">' + (slot.slip.working ? 'WORKING' : 'OFF COME-OUT') + '</button>'
+          + '<button type="button" class="btn" data-act="cl-clear">CLEAR BETS</button></div>'
           + '<button type="button" class="pushroll" data-act="cl-roll">PUSH TO ROLL</button>';
       }
       function render() {
         if (!F.$('floorBody')) return;
         var s = slot.slip;
-        F.paintMeters(api, slot, liveTotal(s), slot.lastWin);
+        F.paintMeters(api, slot, M.slipTotal(s, true), slot.lastWin);
         F.$('floorBody').className = 'floor-body';
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
+        bindTable();
         if (slot.lastNote) setStatus(slot.lastNote);
         else setStatus(s.point ? 'POINT ' + s.point + ' · PUSH TO ROLL' : 'COME OUT · PUSH TO ROLL');
         if (slot.lastDice) {
@@ -76,38 +113,116 @@
         }
       }
 
-      function add(id) {
+      function lockedSpot(id) {
+        if (id === 'pass' && slot.slip.point) return true;
+        if (/^comept\d+$/.test(id)) return true;
+        return false;
+      }
+      function spotAmount(id) {
         var s = slot.slip;
-        var chip = slot.chip;
-        if (id === 'pass' && s.point) { api.toast('Pass Line locks once the point is on'); return; }
-        if (id === 'passOdds' && !(s.point && s.pass)) { api.toast('Pass odds sit behind a Pass Line bet after the point is on'); return; }
+        if (id === 'come') return comeAmt(s.come);
+        if (/^comept\d+$/.test(id)) return comeAmt(s.come, +id.slice(6));
+        if (/^comeodds\d+$/.test(id)) return comeOddsAmt(s.come, +id.slice(8));
+        if (/^p\d+$/.test(id)) return s.place[+id.slice(1)] || 0;
+        if (/^b\d+$/.test(id)) return s.buy[+id.slice(1)] || 0;
+        if (/^h\d+$/.test(id)) return s.hard[+id.slice(1)] || 0;
+        if (id === 'atsSmall') return (s.atsSmall && s.atsSmall.bet) || 0;
+        if (id === 'atsTall') return (s.atsTall && s.atsTall.bet) || 0;
+        if (id === 'atsAll') return (s.atsAll && s.atsAll.bet) || 0;
+        return s[id] || 0;
+      }
+      function addAmount(id, chip) {
+        var s = slot.slip;
+        if (id === 'pass' && s.point) { api.toast('Pass Line locks once the point is on'); return false; }
+        if (id === 'come' && !s.point) { api.toast('Come bets open after the point is on'); return false; }
+        if (id === 'passOdds' && !(s.point && s.pass)) { api.toast('Pass odds sit behind a Pass Line bet after the point is on'); return false; }
+        if (/^comeodds\d+$/.test(id)) {
+          var pt = +id.slice(8);
+          var bet = (s.come || []).filter(function (c) { return c.point === pt; })[0];
+          if (!bet) { api.toast('Come odds sit behind an established Come point'); return false; }
+          bet.odds = (bet.odds || 0) + chip;
+          return true;
+        }
+        if (/^comept\d+$/.test(id)) { api.toast('That Come bet is locked on its point'); return false; }
+        if (id === 'come') { s.come = s.come || []; s.come.push({ amount: chip, point: 0, odds: 0 }); return true; }
+        if (/^p\d+$/.test(id)) { s.place[+id.slice(1)] += chip; return true; }
+        if (/^b\d+$/.test(id)) { s.buy[+id.slice(1)] += chip; return true; }
+        if (/^h\d+$/.test(id)) { s.hard[+id.slice(1)] += chip; return true; }
+        if (id === 'atsSmall') { s.atsSmall = s.atsSmall || { bet: 0, hits: {} }; s.atsSmall.bet += chip; return true; }
+        if (id === 'atsTall') { s.atsTall = s.atsTall || { bet: 0, hits: {} }; s.atsTall.bet += chip; return true; }
+        if (id === 'atsAll') { s.atsAll = s.atsAll || { bet: 0, hits: {} }; s.atsAll.bet += chip; return true; }
+        s[id] = (s[id] || 0) + chip;
+        return true;
+      }
+      function takeAmount(id) {
+        var s = slot.slip;
+        if (lockedSpot(id)) return 0;
+        var n = spotAmount(id);
+        if (!n) return 0;
+        if (id === 'come') {
+          s.come = (s.come || []).filter(function (c) { return !!c.point; });
+          return n;
+        }
+        if (/^comeodds\d+$/.test(id)) {
+          var pt = +id.slice(8);
+          (s.come || []).forEach(function (c) { if (c.point === pt) c.odds = 0; });
+          return n;
+        }
+        if (/^p\d+$/.test(id)) { s.place[+id.slice(1)] = 0; return n; }
+        if (/^b\d+$/.test(id)) { s.buy[+id.slice(1)] = 0; return n; }
+        if (/^h\d+$/.test(id)) { s.hard[+id.slice(1)] = 0; return n; }
+        if (id === 'atsSmall') { s.atsSmall.bet = 0; return n; }
+        if (id === 'atsTall') { s.atsTall.bet = 0; return n; }
+        if (id === 'atsAll') { s.atsAll.bet = 0; return n; }
+        s[id] = 0;
+        return n;
+      }
+      function add(id, cents) {
+        var chip = cents || slot.chip;
         var msg = F.takeBet(api, slot, chip);
         if (msg) { api.toast(msg); return; }
-        if (/^p\d+$/.test(id)) s.place[+id.slice(1)] += chip;
-        else if (/^h\d+$/.test(id)) s.hard[+id.slice(1)] += chip;
-        else s[id] = (s[id] || 0) + chip;
+        if (!addAmount(id, chip)) { slot.machine += chip; return; }
         F.sndChip(api); api.save(); render();
+      }
+      function removeSpot(id) {
+        if (lockedSpot(id)) { api.toast('That contract bet is locked'); return; }
+        var n = takeAmount(id);
+        if (n) slot.machine += n;
+        F.sndChip(api); api.save(); render();
+      }
+      function moveSpot(from, to) {
+        if (from === to) return;
+        if (lockedSpot(from)) { api.toast('That contract bet is locked'); return; }
+        var n = takeAmount(from);
+        if (!n) return;
+        if (!addAmount(to, n)) { addAmount(from, n); return; }
+        F.sndChip(api); api.save(); render();
+      }
+      function bindTable() {
+        F.bindChips({
+          kind: 'spots',
+          canBet: function () { return !busy && !slot.handpay; },
+          chip: function () { return slot.chip; },
+          place: add,
+          move: moveSpot,
+          remove: removeSpot
+        });
       }
 
       function refundSlip() {
-        var s = slot.slip;
-        var refund = liveTotal(s);
+        var refund = M.slipTotal(slot.slip, true);
         if (refund) slot.machine += refund;
-        slot.slip = emptySlip();
+        slot.slip = M.emptyCrapsSlip(true);
         slot.round = null;
         busy = false;
         api.save();
       }
-
-      function prepareCashOut() {
-        refundSlip();
-        render();
-      }
+      function prepareCashOut() { refundSlip(); render(); }
 
       function roll() {
         if (busy || slot.handpay) return;
         var s = slot.slip;
-        if (!liveTotal(s) && !s.point) { api.toast('Place a bet'); return; }
+        if (!M.slipTotal(s, true) && !s.point) { api.toast('Place a bet'); return; }
         busy = true;
         slot.round = { phase: 'roll' };
         render();
@@ -146,13 +261,15 @@
         handleAct: function (act, el) {
           if (act === 'chip') { slot.chip = +el.dataset.cents; render(); return true; }
           if (act === 'cl-bet') { add(el.dataset.id); return true; }
+          if (act === 'cl-tab') { slot.tab = el.dataset.id; api.save(); render(); return true; }
           if (act === 'cl-roll') { roll(); return true; }
+          if (act === 'cl-work') { slot.slip.working = !slot.slip.working; api.save(); render(); return true; }
           if (act === 'cl-clear') {
             if (slot.slip.point) { api.toast('Finish the point first'); return true; }
             refundSlip(); render(); return true;
           }
           if (act === 'help') {
-            api.openSheet('<h2>CRAPLESS CRAPS</h2><p>Same glass dome as Bubble Craps. Come-out 7 is the only immediate Pass winner. You never crap out: 2, 3, 4, 5, 6, 8, 9, 10, 11, and 12 all become the Point. There is no Don\'t Pass. Free odds behind Pass pay 6:1 on 2 or 12, 3:1 on 3 or 11, 2:1 on 4 or 10, 3:2 on 5 or 9, and 6:5 on 6 or 8. Place bets cover all ten points: 11:2 on 2 or 12, 11:4 on 3 or 11, 9:5 on 4 or 10, 7:5 on 5 or 9, 7:6 on 6 or 8. Field, hardways, Any 7, and Any Craps play as usual.</p>' + F.helpFoot(api));
+            api.openSheet('<h2>CRAPLESS CRAPS</h2><p>Come-out 7 is the only immediate Pass winner. Every other total becomes the Point. Come bets and Come odds travel the same way. Place and Buy cover all ten points. Field, hardways, props, Big 6 & 8, and ATS play as on Bubble Craps. There is no Don\'t Pass, Don\'t Come, or Lay. Working / Off on come-out controls Place and Buy.</p>' + F.helpFoot(api));
             return true;
           }
           if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }
@@ -165,12 +282,8 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { var st = F.$('stage'); if (st) st.innerHTML = ''; }
+        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var st = F.$('stage'); if (st) st.innerHTML = ''; }
       };
     }
   });
-
-  function emptySlip() {
-    return { pass: 0, passOdds: 0, place: { 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 }, field: 0, hard: { 4: 0, 6: 0, 8: 0, 10: 0 }, any7: 0, anyCraps: 0, point: 0 };
-  }
 })();

@@ -40,10 +40,8 @@
         var panel = UI.feltHtml({
           bets: slot.round ? (slot.lastBets || slot.bets) : slot.bets,
           european: slot.european,
-          prefix: 'r',
-          modes: true,
-          mode: slot.mode
-        }) + '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Straight 35:1 · Split 17:1 · Street 11:1 · Corner 8:1 · Six 5:1</div>';
+          prefix: 'r'
+        }) + '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Straight 35:1 · Split 17:1 · Street 11:1 · Corner 8:1 · Six 5:1 · Trio 11:1 · Top Line 6:1</div>';
         html += F.splitPlay(stage, panel);
         return html;
       }
@@ -66,6 +64,8 @@
         F.$('floorBody').className = 'floor-body felt-red';
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
+        UI.paintChips(F.$('floorBody'), slot.round ? (slot.lastBets || slot.bets) : slot.bets);
+        bindTable();
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round ? 'NO MORE BETS' : (slot.machine < 100 ? 'INSERT MONEY' : 'PLACE YOUR BETS');
       }
@@ -76,6 +76,37 @@
         slot.bets.push(bet);
         F.sndChip(api);
         api.save(); render();
+      }
+      function placeFelt(bet, cents) {
+        if (slot.round || !bet) return;
+        addBet(Object.assign({}, bet, { amount: cents || slot.chip }));
+      }
+      function removeFelt(key) {
+        if (slot.round || !key) return;
+        slot.undo = slot.undo || [];
+        slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
+        slot.bets = UI.removeKey(slot.bets, key);
+        F.sndChip(api); api.save(); render();
+      }
+      function moveFelt(key, bet) {
+        if (slot.round || !key || !bet) return;
+        var amt = UI.amountForKey(slot.bets, key);
+        if (!amt) return;
+        slot.undo = slot.undo || [];
+        slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
+        slot.bets = UI.removeKey(slot.bets, key);
+        slot.bets.push(Object.assign({}, bet, { amount: amt }));
+        F.sndChip(api); api.save(); render();
+      }
+      function bindTable() {
+        F.bindChips({
+          kind: 'roulette',
+          canBet: function () { return !slot.round && !slot.handpay; },
+          chip: function () { return slot.chip; },
+          place: placeFelt,
+          move: moveFelt,
+          remove: removeFelt
+        });
       }
 
       function prepareCashOut() {
@@ -132,44 +163,13 @@
         tick();
       }
 
-      function insideFrom(n) {
-        n = n === '00' ? 37 : +n;
-        if (slot.mode === 'split') {
-          var nums = [n];
-          if (n >= 1 && n <= 36) {
-            if (n % 3 !== 0) nums.push(n + 1);
-            else if (n + 3 <= 36) nums.push(n + 3);
-          } else nums = [0, 1];
-          addBet({ type: 'split', nums: nums.map(function (x) { return x === 37 ? '00' : x; }), amount: slot.chip });
-          return;
-        }
-        if (slot.mode === 'street' && n >= 1) {
-          var start = n - ((n - 1) % 3);
-          addBet({ type: 'street', nums: [start, start + 1, start + 2], amount: slot.chip });
-          return;
-        }
-        if (slot.mode === 'corner' && n >= 1) {
-          var a = n, b = n + 1, c = n + 3, d = n + 4;
-          if (n % 3 === 0) { a = n - 1; b = n; c = n + 2; d = n + 3; }
-          addBet({ type: 'corner', nums: [a, b, c, d].filter(function (x) { return x >= 1 && x <= 36; }), amount: slot.chip });
-          return;
-        }
-        if (slot.mode === 'six' && n >= 1) {
-          var s = n - ((n - 1) % 3);
-          addBet({ type: 'six', nums: [s, s + 1, s + 2, s + 3, s + 4, s + 5].filter(function (x) { return x <= 36; }), amount: slot.chip });
-          return;
-        }
-        addBet({ type: 'straight', n: n === 37 ? '00' : n, amount: slot.chip });
-      }
-
       F.$('stage').innerHTML = F.chrome('ROULETTE');
       render();
       if (slot.handpay) F.openHandpay(api, slot, render);
       return {
         handleAct: function (act, el) {
           if (act === 'chip') { slot.chip = +el.dataset.cents; F.sndChip(api); render(); return true; }
-          if (act === 'r-straight') { if (!slot.round) insideFrom(el.dataset.n); return true; }
-          if (act === 'r-mode') { slot.mode = slot.mode === el.dataset.id ? '' : el.dataset.id; render(); return true; }
+          if (act === 'r-straight') { if (!slot.round) addBet({ type: 'straight', n: el.dataset.n === '00' ? '00' : +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'r-out') { if (!slot.round) addBet({ type: el.dataset.id, amount: slot.chip }); return true; }
           if (act === 'r-dozen') { if (!slot.round) addBet({ type: 'dozen', n: +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'r-col') { if (!slot.round) addBet({ type: 'column', n: +el.dataset.n, amount: slot.chip }); return true; }
@@ -180,7 +180,7 @@
           if (act === 'r-euro') { if (!slot.round) { slot.european = !slot.european; slot.bets = []; api.save(); render(); } return true; }
           if (act === 'r-spin') { spin(); return true; }
           if (act === 'help') {
-            api.openSheet('<h2>ROULETTE</h2><p>American double-zero wheel by default, with a European single-zero toggle. Straight 35:1, split 17:1, street 11:1, corner 8:1, six-line 5:1. Even-money outside bets and 2:1 dozens/columns. Repeat, 2x, Undo, and Clear sit on the felt.</p>' + F.helpFoot(api));
+            api.openSheet('<h2>ROULETTE</h2><p>American double-zero wheel by default, with a European single-zero toggle. Tap or drag a chip onto a number, line, or corner. Straight 35:1, split 17:1, street 11:1, trio 11:1, corner 8:1, top line 6:1, six-line 5:1. Even-money outside bets and 2:1 dozens/columns. Drag a placed chip to move it, or off the felt to pick it up.</p>' + F.helpFoot(api));
             return true;
           }
           if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }
@@ -192,7 +192,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

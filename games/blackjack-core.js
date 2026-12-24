@@ -46,7 +46,13 @@
         stage += '<div class="hand-lab">PLAYER</div><div class="hand-row">' + F.cardHtml(null) + F.cardHtml(null) + '</div>';
       }
       var wager = r ? r.wagered : (slot.pendingBet || 0);
-      var panel = '<div class="bet-spot bj-spot' + (wager ? ' on' : '') + '"><span class="spot-lab">PLAYER BET · TABLE $5–$500</span>' + F.betChip(wager) + '</div>';
+      var sides = slot.sides || {};
+      var panel = '<div class="bet-spot bj-spot' + (wager ? ' on' : '') + '" data-act="bj-spot" data-id="main" data-dnd-spot="main" data-dnd-label="PLAYER BET"><span class="spot-lab">PLAYER BET · TABLE $5–$500</span>' + F.betChip(r ? r.bet : (slot.pendingBet || 0), 'main') + '</div>'
+        + '<div class="game-acts">'
+        + F.spotBtn('bj-spot', 'perfect', 'PERFECT PAIRS', r ? (r.perfect || 0) : (sides.perfect || 0))
+        + F.spotBtn('bj-spot', 'plus3', '21+3', r ? (r.plus3 || 0) : (sides.plus3 || 0))
+        + (cfg.freeBet ? F.spotBtn('bj-spot', 'pot', 'POT OF GOLD', r ? (r.pot || 0) : (sides.pot || 0)) : '')
+        + '</div>';
       if (r && r.phase === 'insurance') {
         panel += '<div class="game-acts"><button type="button" class="btn gold" data-act="bj-ins">INSURANCE</button>'
           + '<button type="button" class="btn" data-act="bj-noins">NO INSURANCE</button></div>';
@@ -90,9 +96,11 @@
 
     function render() {
       if (!F.$('floorBody')) return;
-      F.paintMeters(api, slot, slot.round ? slot.round.wagered : (slot.pendingBet || 0), slot.lastWin);
+      var sideNow = slot.sides || {};
+      F.paintMeters(api, slot, slot.round ? slot.round.wagered : ((slot.pendingBet || 0) + (sideNow.perfect || 0) + (sideNow.plus3 || 0) + (sideNow.pot || 0)), slot.lastWin);
       F.$('floorBody').innerHTML = body();
       F.setActions(actions());
+      bindTable();
       if (slot.handpay) setStatus('HAND PAY');
       else if (!slot.round) setStatus(slot.machine < 500 ? 'INSERT MONEY' : 'PLACE A BET');
       else if (slot.round.phase === 'insurance') setStatus('INSURANCE?');
@@ -147,6 +155,18 @@
         payout += s.payout;
         notes.push(s.note);
       });
+      if (r.perfect) {
+        var pp = M.perfectPairsPay(r.hands[0].cards);
+        if (pp) { payout += r.perfect + r.perfect * pp; notes.push('Perfect Pairs ' + pp + ':1'); }
+      }
+      if (r.plus3) {
+        var t3 = M.twentyOnePlusThree(r.hands[0].cards, r.dealer[0]);
+        if (t3) { payout += r.plus3 + r.plus3 * t3; notes.push('21+3 ' + t3 + ':1'); }
+      }
+      if (r.pot) {
+        var pg = M.potOfGoldPay(r.dealer);
+        if (pg) { payout += r.pot + r.pot * pg; notes.push('Pot of Gold ' + pg + ':1'); }
+      }
       r.message = notes.join(' · ');
       slot.lastShow = { dealer: r.dealer.slice(), hands: r.hands.map(function (h) { return { cards: h.cards.slice(), freeSplit: h.freeSplit, freeDouble: h.freeDouble }; }) };
       slot.round = null;
@@ -205,17 +225,60 @@
       settleRound();
     }
 
+    function sideBag() {
+      slot.sides = slot.sides || { perfect: 0, plus3: 0, pot: 0 };
+      return slot.sides;
+    }
+    function spotAmt(id) {
+      if (id === 'main') return slot.pendingBet || 0;
+      return sideBag()[id] || 0;
+    }
+    function placeSpot(id, cents) {
+      if (slot.round) return;
+      cents = cents || slot.chip;
+      if (id === 'main') slot.pendingBet = (slot.pendingBet || 0) + cents;
+      else sideBag()[id] = (sideBag()[id] || 0) + cents;
+      F.sndChip(api); api.save(); render();
+    }
+    function removeSpot(id) {
+      if (slot.round) return;
+      if (id === 'main') slot.pendingBet = 0;
+      else sideBag()[id] = 0;
+      F.sndChip(api); api.save(); render();
+    }
+    function moveSpot(from, to) {
+      if (slot.round || from === to) return;
+      var n = spotAmt(from);
+      if (!n) return;
+      if (from === 'main') slot.pendingBet = 0; else sideBag()[from] = 0;
+      if (to === 'main') slot.pendingBet = (slot.pendingBet || 0) + n; else sideBag()[to] = (sideBag()[to] || 0) + n;
+      F.sndChip(api); api.save(); render();
+    }
+    function bindTable() {
+      F.bindChips({
+        kind: 'spots',
+        canBet: function () { return !slot.round && !slot.handpay; },
+        chip: function () { return slot.chip; },
+        place: placeSpot,
+        move: moveSpot,
+        remove: removeSpot
+      });
+    }
+
     function deal() {
       if (slot.round || slot.handpay || busy) return;
       var bet = slot.pendingBet | 0;
+      var sides = slot.sides || {};
       if (bet < 500) { api.toast('Minimum bet is $5.00'); return; }
       if (bet > 50000) { api.toast('Maximum bet is $500.00'); return; }
-      var msg = F.takeBet(api, slot, bet);
+      var sideWager = (sides.perfect || 0) + (sides.plus3 || 0) + (sides.pot || 0);
+      var msg = F.takeBet(api, slot, bet + sideWager);
       if (msg) { api.toast(msg); return; }
       busy = true;
       ensureShoe();
       slot.round = {
-        bet: bet, wagered: bet, insurance: 0, phase: 'deal', active: 0, push22: false,
+        bet: bet, wagered: bet + sideWager, insurance: 0, phase: 'deal', active: 0, push22: false,
+        perfect: sides.perfect || 0, plus3: sides.plus3 || 0, pot: sides.pot || 0,
         dealer: [], hands: [{ cards: [], done: false, doubled: false, freeDouble: false, freeSplit: false, fromSplit: false }]
       };
       api.save();
@@ -303,8 +366,9 @@
 
     return {
       handleAct: function (act, el) {
-        if (act === 'chip') { slot.chip = +el.dataset.cents; if (!slot.round) slot.pendingBet = (slot.pendingBet || 0) + slot.chip; F.sndChip(api); api.save(); render(); return true; }
-        if (act === 'bj-clear') { slot.pendingBet = 0; api.save(); render(); return true; }
+        if (act === 'chip') { slot.chip = +el.dataset.cents; F.sndChip(api); api.save(); render(); return true; }
+        if (act === 'bj-spot') { placeSpot(el.dataset.id, slot.chip); return true; }
+        if (act === 'bj-clear') { slot.pendingBet = 0; slot.sides = { perfect: 0, plus3: 0, pot: 0 }; api.save(); render(); return true; }
         if (act === 'bj-rebet') { slot.pendingBet = slot.lastBet || 500; api.save(); render(); return true; }
         if (act === 'bj-deal') { deal(); return true; }
         if (act === 'bj-hit') { hit(); return true; }
@@ -334,7 +398,8 @@
       canLeave: canLeave,
       prepareCashOut: prepareCashOut,
       render: render,
-      shutdown: function () {
+        shutdown: function () {
+        if (window.VEChipDnd) VEChipDnd.clear();
         var stage = F.$('stage');
         if (stage) stage.innerHTML = '';
       }

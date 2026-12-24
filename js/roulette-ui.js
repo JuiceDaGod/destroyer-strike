@@ -18,11 +18,16 @@
     if (cents >= 500) return 'c500';
     return 'c100';
   }
-  function chipHtml(cents) {
+  function chipHtml(cents, extra) {
     if (!cents) return '';
-    return '<i class="bet-chip ' + chipClass(cents) + '" data-chip="' + cents + '">' + moneyLabel(cents) + '</i>';
+    return '<i class="bet-chip placed ' + chipClass(cents) + '" data-chip="' + cents + '"' + (extra || '') + '>' + moneyLabel(cents) + '</i>';
   }
   function pocketKey(n) { return String(n); }
+  function numVal(n) { return n === '00' ? 37 : +n; }
+  function sortNums(nums) {
+    return (nums || []).slice().sort(function (a, b) { return numVal(a) - numVal(b); });
+  }
+  function sameNum(a, b) { return pocketKey(a) === pocketKey(b); }
   function covers(bet, n) {
     if (!bet) return false;
     var key = pocketKey(n);
@@ -56,16 +61,66 @@
       return +b.n === +n;
     });
   }
-  function insideAmt(bets, n) {
-    return amountOn(bets, function (b) {
-      return b.type !== 'straight' && b.type !== 'bonus' && covers(b, n) && (b.type === 'split' || b.type === 'street' || b.type === 'corner' || b.type === 'six');
+  function betKey(bet) {
+    if (!bet) return '';
+    if (bet.type === 'straight') return 'straight:' + pocketKey(bet.n);
+    if (bet.type === 'dozen' || bet.type === 'column') return bet.type + ':' + bet.n;
+    if (bet.nums && bet.nums.length) return bet.type + ':' + sortNums(bet.nums).map(pocketKey).join('-');
+    return bet.type;
+  }
+  function sameBet(a, b) { return betKey(a) === betKey(b); }
+  function stacked(bets) {
+    var map = {};
+    var order = [];
+    (bets || []).forEach(function (b) {
+      var key = betKey(b);
+      if (!map[key]) {
+        map[key] = { type: b.type, n: b.n, nums: b.nums ? sortNums(b.nums) : undefined, amount: 0, key: key };
+        order.push(key);
+      }
+      map[key].amount += b.amount || 0;
     });
+    return order.map(function (k) { return map[k]; });
+  }
+  function joinNums(nums, sep) {
+    return sortNums(nums).map(pocketKey).join(sep || '·');
+  }
+  function describeBet(bet) {
+    if (!bet) return '';
+    var t = bet.type;
+    if (t === 'straight') return 'STRAIGHT ' + pocketKey(bet.n) + ' (35:1)';
+    if (t === 'split') return 'SPLIT ' + joinNums(bet.nums) + ' (17:1)';
+    if (t === 'street') return 'STREET ' + joinNums(bet.nums) + ' (11:1)';
+    if (t === 'trio') return 'TRIO ' + joinNums(bet.nums) + ' (11:1)';
+    if (t === 'corner') return 'CORNER ' + joinNums(bet.nums) + ' (8:1)';
+    if (t === 'basket' || t === 'five' || t === 'topline') return 'TOP LINE ' + joinNums(bet.nums) + ' (6:1)';
+    if (t === 'six') return 'SIX-LINE ' + pocketKey(sortNums(bet.nums)[0]) + '–' + pocketKey(sortNums(bet.nums)[5]) + ' (5:1)';
+    if (t === 'dozen') return (bet.n === 1 ? '1ST 12' : bet.n === 2 ? '2ND 12' : '3RD 12') + ' (2:1)';
+    if (t === 'column') return 'COLUMN ' + bet.n + ' (2:1)';
+    if (t === 'low') return '1–18 (1:1)';
+    if (t === 'high') return '19–36 (1:1)';
+    if (t === 'even') return 'EVEN (1:1)';
+    if (t === 'odd') return 'ODD (1:1)';
+    if (t === 'red') return 'RED (1:1)';
+    if (t === 'black') return 'BLACK (1:1)';
+    if (t === 'bonus') return 'BONUS (11:1)';
+    return String(t).toUpperCase();
+  }
+  function coveredPockets(bet) {
+    var out = [];
+    if (!bet) return out;
+    if (bet.type === 'straight') return [bet.n];
+    if (bet.nums) return bet.nums.slice();
+    if (bet.type === 'bonus') return ['BONUS'];
+    var n;
+    for (n = 0; n <= 36; n++) if (covers(bet, n)) out.push(n);
+    if (covers(bet, '00')) out.push('00');
+    return out;
   }
 
-  function spot(act, extra, cls, style, label, amt, more) {
-    var on = amt ? ' on' : '';
-    return '<button type="button" class="' + cls + on + '" data-act="' + act + '"' + extra + (style ? ' style="' + style + '"' : '') + '>'
-      + '<span class="spot-lab">' + label + '</span>' + chipHtml(amt) + (more || '') + '</button>';
+  function spot(act, extra, cls, style, label, on, more) {
+    return '<button type="button" class="' + cls + (on ? ' on' : '') + '" data-act="' + act + '"' + extra + (style ? ' style="' + style + '"' : '') + '>'
+      + '<span class="spot-lab">' + label + '</span>' + (more || '') + '</button>';
   }
 
   function feltHtml(opts) {
@@ -73,56 +128,406 @@
     var prefix = opts.prefix;
     var european = !!opts.european;
     var bonus = !!opts.bonus;
-    var html = '<div class="rfelt' + (bonus ? ' ds' : '') + (european ? ' euro' : '') + '">';
+    var html = '<div class="rfelt' + (bonus ? ' ds' : '') + (european ? ' euro' : '') + '" data-rfelt="1" data-euro="' + (european ? '1' : '0') + '" data-bonus="' + (bonus ? '1' : '0') + '" data-prefix="' + prefix + '">';
     html += '<div class="rfelt-zero">';
     if (european) {
-      html += spot(prefix + '-straight', ' data-n="0"', 'rz green' + (opts.multNumber === 0 ? ' cosmic-hit' : ''), '', '0', straightAmt(bets, 0) + insideAmt(bets, 0), (opts.multNumber === 0 && opts.multiplier) ? '<i class="cosmic-badge">' + Number(opts.multiplier).toFixed(1) + '×</i>' : '');
+      html += spot(prefix + '-straight', ' data-n="0" data-num="0"', 'rz green' + (opts.multNumber === 0 ? ' cosmic-hit' : ''), '', '0', straightAmt(bets, 0), (opts.multNumber === 0 && opts.multiplier) ? '<i class="cosmic-badge">' + Math.floor(Number(opts.multiplier)).toLocaleString('en-US') + '×</i>' : '');
     } else {
-      html += spot(prefix + '-straight', ' data-n="0"', 'rz green', '', '0', straightAmt(bets, 0) + insideAmt(bets, 0));
-      html += spot(prefix + '-straight', ' data-n="00"', 'rz green', '', '00', straightAmt(bets, '00') + insideAmt(bets, '00'));
+      html += spot(prefix + '-straight', ' data-n="0" data-num="0"', 'rz green', '', '0', straightAmt(bets, 0));
+      html += spot(prefix + '-straight', ' data-n="00" data-num="00"', 'rz green', '', '00', straightAmt(bets, '00'));
     }
     html += '</div>';
     if (bonus) {
-      html += spot(prefix + '-bonus', '', 'bonus-spot', '', 'BONUS (11:1)', typeAmt(bets, 'bonus'));
+      html += spot(prefix + '-bonus', ' data-out="bonus"', 'bonus-spot', '', 'BONUS (11:1)', typeAmt(bets, 'bonus'));
     }
+    html += '<div class="rfelt-board">';
+    html += '<div class="rfelt-gutter" data-gutter="1" aria-hidden="true"></div>';
     html += '<div class="rfelt-grid">';
     for (var n = 1; n <= 36; n++) {
       var red = REDS[n];
-      var amt = straightAmt(bets, n) + insideAmt(bets, n);
       var extra = '';
       if (opts.multNumber === n && opts.multiplier) {
-        extra = '<i class="cosmic-badge">' + Number(opts.multiplier).toFixed(1) + '×</i>';
+        extra = '<i class="cosmic-badge">' + Math.floor(Number(opts.multiplier)).toLocaleString('en-US') + '×</i>';
       }
-      html += spot(prefix + '-straight', ' data-n="' + n + '"', 'rn ' + (red ? 'red' : 'black') + (opts.multNumber === n ? ' cosmic-hit' : ''), '', String(n), amt, extra);
+      html += spot(prefix + '-straight', ' data-n="' + n + '" data-num="' + n + '"', 'rn ' + (red ? 'red' : 'black') + (opts.multNumber === n ? ' cosmic-hit' : ''), '', String(n), straightAmt(bets, n), extra);
     }
+    html += '</div>';
+    html += '<div class="rfelt-chips" data-chips="1"></div>';
     html += '</div>';
     html += '<div class="rfelt-cols">';
-    html += spot(prefix + '-col', ' data-n="1"', 'ro', '', '2:1', typeAmt(bets, 'column', 1));
-    html += spot(prefix + '-col', ' data-n="2"', 'ro', '', '2:1', typeAmt(bets, 'column', 2));
-    html += spot(prefix + '-col', ' data-n="3"', 'ro', '', '2:1', typeAmt(bets, 'column', 3));
+    html += spot(prefix + '-col', ' data-n="1" data-out="column"', 'ro', '', '2:1', typeAmt(bets, 'column', 1));
+    html += spot(prefix + '-col', ' data-n="2" data-out="column"', 'ro', '', '2:1', typeAmt(bets, 'column', 2));
+    html += spot(prefix + '-col', ' data-n="3" data-out="column"', 'ro', '', '2:1', typeAmt(bets, 'column', 3));
     html += '</div>';
     html += '<div class="rfelt-doz">';
-    html += spot(prefix + '-dozen', ' data-n="1"', 'ro', '', '1st 12', typeAmt(bets, 'dozen', 1));
-    html += spot(prefix + '-dozen', ' data-n="2"', 'ro', '', '2nd 12', typeAmt(bets, 'dozen', 2));
-    html += spot(prefix + '-dozen', ' data-n="3"', 'ro', '', '3rd 12', typeAmt(bets, 'dozen', 3));
+    html += spot(prefix + '-dozen', ' data-n="1" data-out="dozen"', 'ro', '', '1st 12', typeAmt(bets, 'dozen', 1));
+    html += spot(prefix + '-dozen', ' data-n="2" data-out="dozen"', 'ro', '', '2nd 12', typeAmt(bets, 'dozen', 2));
+    html += spot(prefix + '-dozen', ' data-n="3" data-out="dozen"', 'ro', '', '3rd 12', typeAmt(bets, 'dozen', 3));
     html += '</div>';
     html += '<div class="rfelt-even">';
-    html += spot(prefix + '-out', ' data-id="low"', 'ro', '', '1–18', typeAmt(bets, 'low'));
-    html += spot(prefix + '-out', ' data-id="even"', 'ro', '', 'EVEN', typeAmt(bets, 'even'));
-    html += spot(prefix + '-out', ' data-id="red"', 'ro red-out', '', '<i class="dia red"></i> RED', typeAmt(bets, 'red'));
-    html += spot(prefix + '-out', ' data-id="black"', 'ro black-out', '', '<i class="dia black"></i> BLACK', typeAmt(bets, 'black'));
-    html += spot(prefix + '-out', ' data-id="odd"', 'ro', '', 'ODD', typeAmt(bets, 'odd'));
-    html += spot(prefix + '-out', ' data-id="high"', 'ro', '', '19–36', typeAmt(bets, 'high'));
+    html += spot(prefix + '-out', ' data-id="low" data-out="low"', 'ro', '', '1–18', typeAmt(bets, 'low'));
+    html += spot(prefix + '-out', ' data-id="even" data-out="even"', 'ro', '', 'EVEN', typeAmt(bets, 'even'));
+    html += spot(prefix + '-out', ' data-id="red" data-out="red"', 'ro red-out', '', '<i class="dia red"></i> RED', typeAmt(bets, 'red'));
+    html += spot(prefix + '-out', ' data-id="black" data-out="black"', 'ro black-out', '', '<i class="dia black"></i> BLACK', typeAmt(bets, 'black'));
+    html += spot(prefix + '-out', ' data-id="odd" data-out="odd"', 'ro', '', 'ODD', typeAmt(bets, 'odd'));
+    html += spot(prefix + '-out', ' data-id="high" data-out="high"', 'ro', '', '19–36', typeAmt(bets, 'high'));
     html += '</div></div>';
-    if (opts.modes) {
-      html += '<div class="rfelt-modes">'
-        + '<button type="button" class="btn' + (opts.mode === 'split' ? ' gold' : '') + '" data-act="' + prefix + '-mode" data-id="split">SPLIT</button>'
-        + '<button type="button" class="btn' + (opts.mode === 'street' ? ' gold' : '') + '" data-act="' + prefix + '-mode" data-id="street">STREET</button>'
-        + '<button type="button" class="btn' + (opts.mode === 'corner' ? ' gold' : '') + '" data-act="' + prefix + '-mode" data-id="corner">CORNER</button>'
-        + '<button type="button" class="btn' + (opts.mode === 'six' ? ' gold' : '') + '" data-act="' + prefix + '-mode" data-id="six">SIX LINE</button>'
-        + '</div>';
-    }
+    html += '<div class="rules-strip">Tap a number, line, or corner · drag a chip from the rack</div>';
     return html;
+  }
+
+  function cellMap(felt) {
+    var map = {};
+    felt.querySelectorAll('[data-num]').forEach(function (el) {
+      map[el.getAttribute('data-num')] = el;
+    });
+    return map;
+  }
+  function rectOf(el) { return el ? el.getBoundingClientRect() : null; }
+  function contains(r, x, y, pad) {
+    if (!r) return false;
+    pad = pad || 0;
+    return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+  }
+  function dist(ax, ay, bx, by) {
+    var dx = ax - bx, dy = ay - by;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function edgeBand(size) {
+    return Math.max(11, Math.min(18, size * 0.34));
+  }
+
+  function outsideBetFromEl(el) {
+    if (!el) return null;
+    var out = el.getAttribute('data-out');
+    if (!out) return null;
+    if (out === 'dozen') return { type: 'dozen', n: +el.getAttribute('data-n') };
+    if (out === 'column') return { type: 'column', n: +el.getAttribute('data-n') };
+    if (out === 'bonus') return { type: 'bonus' };
+    return { type: out };
+  }
+
+  function hitOutside(felt, x, y) {
+    var nodes = felt.querySelectorAll('[data-out]');
+    for (var i = 0; i < nodes.length; i++) {
+      if (contains(rectOf(nodes[i]), x, y, 1)) return outsideBetFromEl(nodes[i]);
+    }
+    return null;
+  }
+
+  function streetBet(row) {
+    var a = row * 3 + 1;
+    return { type: 'street', nums: [a, a + 1, a + 2] };
+  }
+  function sixBet(row) {
+    var a = row * 3 + 1;
+    return { type: 'six', nums: [a, a + 1, a + 2, a + 3, a + 4, a + 5] };
+  }
+  function cornerBet(n) {
+    return { type: 'corner', nums: sortNums([n, n + 1, n + 3, n + 4]) };
+  }
+  function splitBet(a, b) {
+    return { type: 'split', nums: sortNums([a, b]) };
+  }
+
+  function hitGutter(felt, x, y, cells) {
+    var gutter = felt.querySelector('[data-gutter]');
+    var gr = rectOf(gutter);
+    if (!gr || x < gr.left - 4 || x > gr.right + 6) return null;
+    var best = null;
+    var bestD = 1e9;
+    var row;
+    for (row = 0; row < 12; row++) {
+      var cell = cells[String(row * 3 + 1)];
+      var r = rectOf(cell);
+      if (!r) continue;
+      var cy = (r.top + r.bottom) / 2;
+      var d = Math.abs(y - cy);
+      if (d < bestD) { bestD = d; best = { row: row, r: r }; }
+    }
+    if (!best) return null;
+    var band = edgeBand(best.r.height);
+    if (best.row < 11) {
+      var next = rectOf(cells[String((best.row + 1) * 3 + 1)]);
+      if (next) {
+        var boundary = (best.r.bottom + next.top) / 2;
+        if (Math.abs(y - boundary) <= band) return sixBet(best.row);
+      }
+    }
+    if (y >= best.r.top - 4 && y <= best.r.bottom + 4) return streetBet(best.row);
+    return null;
+  }
+
+  function hitZero(felt, x, y, cells, european) {
+    var z0 = rectOf(cells['0']);
+    var z00 = rectOf(cells['00']);
+    var n1 = rectOf(cells['1']);
+    var n2 = rectOf(cells['2']);
+    var n3 = rectOf(cells['3']);
+    if (!z0 || !n1) return null;
+    var band = edgeBand(Math.min(z0.height, n1.height));
+
+    var row1Top = Math.min(n1.top, n2 ? n2.top : n1.top, n3 ? n3.top : n1.top);
+    if (!european && z00) {
+      var splitX = (z0.right + z00.left) / 2;
+      if (Math.abs(x - splitX) <= band && y >= Math.min(z0.top, z00.top) && y <= Math.max(z0.bottom, z00.bottom) + 2) {
+        return splitBet(0, '00');
+      }
+      var joinY = (Math.max(z0.bottom, z00.bottom) + row1Top) / 2;
+      var midX = n2 ? (n2.left + n2.right) / 2 : (z0.right + z00.left) / 2;
+      if (Math.abs(y - joinY) <= band + 4 && Math.abs(x - midX) <= Math.max(band + 8, (n2 ? n2.width : 40) * 0.32)) {
+        return { type: 'basket', nums: [0, '00', 1, 2, 3] };
+      }
+      if (Math.abs(y - joinY) <= band + 4 || (y >= row1Top - 2 && y <= row1Top + band + 2)) {
+        if (n1 && x >= n1.left - 2 && x <= (n1.right + (n2 ? n2.left : n1.right)) / 2 + 2) return splitBet(0, 1);
+        if (n1 && n2 && Math.abs(x - (n1.right + n2.left) / 2) <= band + 2) return splitBet(0, 2);
+        if (n2 && n3 && Math.abs(x - (n2.right + n3.left) / 2) <= band + 2) return splitBet('00', 2);
+        if (n3 && x >= (n2.right + n3.left) / 2 && x <= n3.right + 2) return splitBet('00', 3);
+      }
+    } else {
+      var joinY2 = (z0.bottom + row1Top) / 2;
+      if (Math.abs(y - joinY2) <= band + 4 || (y >= row1Top - 2 && y <= row1Top + band + 2)) {
+        var c12 = n2 ? (n1.right + n2.left) / 2 : n1.right;
+        var c23 = n2 && n3 ? (n2.right + n3.left) / 2 : (n2 ? n2.right : n1.right);
+        if (Math.abs(x - c12) <= band + 3) return { type: 'trio', nums: [0, 1, 2] };
+        if (Math.abs(x - c23) <= band + 3) return { type: 'trio', nums: [0, 2, 3] };
+        if (n1 && x >= n1.left - 2 && x < c12) return splitBet(0, 1);
+        if (n2 && x >= c12 && x < c23) return splitBet(0, 2);
+        if (n3 && x >= c23 && x <= n3.right + 2) return splitBet(0, 3);
+      }
+    }
+    if (contains(z0, x, y, 0)) return { type: 'straight', n: 0 };
+    if (z00 && contains(z00, x, y, 0)) return { type: 'straight', n: '00' };
+    return null;
+  }
+
+  function nearbyNumbers(x, y, cells) {
+    var found = [];
+    for (var n = 1; n <= 36; n++) {
+      var r = rectOf(cells[String(n)]);
+      if (contains(r, x, y, 4)) found.push({ n: n, r: r });
+    }
+    return found;
+  }
+  function hitNumber(x, y, cells) {
+    var near = nearbyNumbers(x, y, cells);
+    if (near.length >= 4) {
+      var nums = near.map(function (c) { return c.n; }).sort(function (a, b) { return a - b; });
+      var base = nums[0];
+      if (base >= 1 && base <= 32 && (base - 1) % 3 !== 2) return cornerBet(base);
+    }
+    if (near.length === 2) return splitBet(near[0].n, near[1].n);
+    if (near.length === 3) {
+      var a = near[0].n, b = near[1].n, c = near[2].n;
+      if (Math.abs(a - b) === 1 || Math.abs(b - c) === 1) return splitBet(near[0].n, near[near.length - 1].n);
+    }
+    var n;
+    var hit = null;
+    for (n = 1; n <= 36; n++) {
+      var r = rectOf(cells[String(n)]);
+      if (contains(r, x, y, 0)) { hit = { n: n, r: r }; break; }
+    }
+    if (!hit && near.length === 1) hit = near[0];
+    if (!hit) return null;
+    var r = hit.r;
+    var bandX = edgeBand(r.width);
+    var bandY = edgeBand(r.height);
+    var nearL = x - r.left <= bandX;
+    var nearR = r.right - x <= bandX;
+    var nearT = y - r.top <= bandY;
+    var nearB = r.bottom - y <= bandY;
+    var col = (hit.n - 1) % 3;
+    var row = Math.floor((hit.n - 1) / 3);
+    var horiz = (nearR && col < 2) || (nearL && col > 0);
+    var vert = (nearB && row < 11) || (nearT && row > 0);
+
+    if (horiz && vert) {
+      var baseCol = nearL && col > 0 ? col - 1 : col;
+      var baseRow = nearT && row > 0 ? row - 1 : row;
+      return cornerBet(baseRow * 3 + baseCol + 1);
+    }
+    if (nearR && col < 2) return splitBet(hit.n, hit.n + 1);
+    if (nearL && col > 0) return splitBet(hit.n - 1, hit.n);
+    if (nearB && row < 11) return splitBet(hit.n, hit.n + 3);
+    if (nearT && row > 0) return splitBet(hit.n - 3, hit.n);
+    if (nearT && row === 0) return null;
+    return { type: 'straight', n: hit.n };
+  }
+
+  function hitTest(felt, x, y) {
+    if (!felt) return null;
+    var outside = hitOutside(felt, x, y);
+    if (outside) return outside;
+    var cells = cellMap(felt);
+    var european = felt.getAttribute('data-euro') === '1';
+    var gutter = hitGutter(felt, x, y, cells);
+    if (gutter) return gutter;
+    var zero = hitZero(felt, x, y, cells, european);
+    if (zero && zero.type !== 'straight') return zero;
+    var num = hitNumber(x, y, cells);
+    if (num) return num;
+    if (zero) return zero;
+    return null;
+  }
+
+  function anchorFor(felt, bet, cells) {
+    cells = cells || cellMap(felt);
+    var board = felt.querySelector('.rfelt-board') || felt;
+    var br = board.getBoundingClientRect();
+    function mid(el) {
+      var r = rectOf(el);
+      return r ? { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 } : null;
+    }
+    function rel(pt) {
+      if (!pt) return null;
+      return { left: pt.x - br.left, top: pt.y - br.top };
+    }
+    if (bet.type === 'straight') {
+      var c = cells[pocketKey(bet.n)];
+      return rel(mid(c));
+    }
+    if (bet.type === 'split' && bet.nums) {
+      var a = cells[pocketKey(bet.nums[0])];
+      var b = cells[pocketKey(bet.nums[1])];
+      var ra = rectOf(a), rb = rectOf(b);
+      if (ra && rb) return rel({ x: (ra.left + ra.right + rb.left + rb.right) / 4, y: (ra.top + ra.bottom + rb.top + rb.bottom) / 4 });
+    }
+    if ((bet.type === 'street' || bet.type === 'six' || bet.type === 'trio' || bet.type === 'basket') && bet.nums) {
+      if (bet.type === 'street' || bet.type === 'six') {
+        var gutter = felt.querySelector('[data-gutter]');
+        var gr = rectOf(gutter);
+        var first = cells[pocketKey(sortNums(bet.nums)[0])];
+        var last = cells[pocketKey(sortNums(bet.nums)[bet.nums.length - 1])];
+        var rf = rectOf(first), rl = rectOf(last);
+        if (gr && rf && rl) return rel({ x: (gr.left + gr.right) / 2, y: (rf.top + rl.bottom) / 2 });
+      }
+      var pts = bet.nums.map(function (n) { return mid(cells[pocketKey(n)]); }).filter(Boolean);
+      if (pts.length) {
+        return rel({
+          x: pts.reduce(function (s, p) { return s + p.x; }, 0) / pts.length,
+          y: pts.reduce(function (s, p) { return s + p.y; }, 0) / pts.length
+        });
+      }
+    }
+    if (bet.type === 'corner' && bet.nums) {
+      var rs = bet.nums.map(function (n) { return rectOf(cells[pocketKey(n)]); }).filter(Boolean);
+      if (rs.length === 4) {
+        return rel({
+          x: (Math.max(rs[0].left, rs[1].left, rs[2].left, rs[3].left) + Math.min(rs[0].right, rs[1].right, rs[2].right, rs[3].right)) / 2,
+          y: (Math.max(rs[0].top, rs[1].top, rs[2].top, rs[3].top) + Math.min(rs[0].bottom, rs[1].bottom, rs[2].bottom, rs[3].bottom)) / 2
+        });
+      }
+    }
+    var outSel = null;
+    if (bet.type === 'dozen') outSel = '[data-out="dozen"][data-n="' + bet.n + '"]';
+    else if (bet.type === 'column') outSel = '[data-out="column"][data-n="' + bet.n + '"]';
+    else if (bet.type === 'bonus') outSel = '[data-out="bonus"]';
+    else if (['low', 'high', 'even', 'odd', 'red', 'black'].indexOf(bet.type) !== -1) outSel = '[data-out="' + bet.type + '"]';
+    if (outSel) {
+      var oel = felt.querySelector(outSel);
+      var or = rectOf(oel);
+      var fr = felt.getBoundingClientRect();
+      if (or) return { left: (or.left + or.right) / 2 - fr.left, top: (or.top + or.bottom) / 2 - fr.top, felt: true };
+    }
+    return null;
+  }
+
+  function paintChips(root, bets) {
+    var felt = root && root.classList && root.classList.contains('rfelt') ? root : (root && root.querySelector ? root.querySelector('.rfelt') : null);
+    if (!felt) return;
+    felt.querySelectorAll('.bet-chip.placed').forEach(function (el) { el.remove(); });
+    var layer = felt.querySelector('.rfelt-chips');
+    if (!layer) return;
+    layer.innerHTML = '';
+    var cells = cellMap(felt);
+    stacked(bets).forEach(function (bet) {
+      var pos = anchorFor(felt, bet, cells);
+      if (!pos) return;
+      var chip = document.createElement('i');
+      chip.className = 'bet-chip placed ' + chipClass(bet.amount);
+      chip.setAttribute('data-chip', String(bet.amount));
+      chip.setAttribute('data-bet-key', bet.key);
+      chip.setAttribute('data-bet-type', bet.type);
+      chip.textContent = moneyLabel(bet.amount);
+      if (pos.felt) {
+        chip.style.left = pos.left + 'px';
+        chip.style.top = pos.top + 'px';
+        felt.appendChild(chip);
+      } else {
+        chip.style.left = pos.left + 'px';
+        chip.style.top = pos.top + 'px';
+        layer.appendChild(chip);
+      }
+    });
+    felt.querySelectorAll('button.on').forEach(function (btn) {
+      var n = btn.getAttribute('data-num');
+      var out = btn.getAttribute('data-out');
+      var keep = false;
+      (bets || []).forEach(function (b) {
+        if (n != null && b.type === 'straight' && pocketKey(b.n) === n) keep = true;
+        if (out === 'bonus' && b.type === 'bonus') keep = true;
+        if (out === 'dozen' && b.type === 'dozen' && +b.n === +btn.getAttribute('data-n')) keep = true;
+        if (out === 'column' && b.type === 'column' && +b.n === +btn.getAttribute('data-n')) keep = true;
+        if (out && b.type === out) keep = true;
+      });
+      btn.classList.toggle('on', keep);
+    });
+  }
+
+  function clearPreview(felt) {
+    if (!felt) return;
+    felt.querySelectorAll('.preview').forEach(function (el) { el.classList.remove('preview'); });
+  }
+  function previewBet(felt, bet) {
+    clearPreview(felt);
+    if (!felt || !bet) return;
+    coveredPockets(bet).forEach(function (n) {
+      var el = felt.querySelector('[data-num="' + pocketKey(n) + '"]');
+      if (el) el.classList.add('preview');
+    });
+    if (bet.type === 'bonus') {
+      var b = felt.querySelector('[data-out="bonus"]');
+      if (b) b.classList.add('preview');
+    }
+    var outSel = null;
+    if (bet.type === 'dozen') outSel = '[data-out="dozen"][data-n="' + bet.n + '"]';
+    else if (bet.type === 'column') outSel = '[data-out="column"][data-n="' + bet.n + '"]';
+    else if (['low', 'high', 'even', 'odd', 'red', 'black'].indexOf(bet.type) !== -1) outSel = '[data-out="' + bet.type + '"]';
+    if (outSel) {
+      var o = felt.querySelector(outSel);
+      if (o) o.classList.add('preview');
+    }
+  }
+
+  function pointForBet(felt, spec) {
+    var cells = cellMap(felt);
+    function mid(n) {
+      var r = rectOf(cells[String(n)]);
+      return r ? { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 } : null;
+    }
+    if (spec.type === 'straight') return mid(spec.n);
+    if (spec.type === 'split') {
+      var a = rectOf(cells[pocketKey(spec.nums[0])]);
+      var b = rectOf(cells[pocketKey(spec.nums[1])]);
+      if (a && b) return { x: (a.left + a.right + b.left + b.right) / 4, y: (a.top + a.bottom + b.top + b.bottom) / 4 };
+    }
+    if (spec.type === 'corner') {
+      var nums = sortNums(spec.nums);
+      var r0 = rectOf(cells[pocketKey(nums[0])]);
+      if (r0) return { x: r0.right, y: r0.bottom };
+    }
+    if (spec.type === 'street' || spec.type === 'six') {
+      var gutter = rectOf(felt.querySelector('[data-gutter]'));
+      var first = rectOf(cells[pocketKey(sortNums(spec.nums)[0])]);
+      var last = rectOf(cells[pocketKey(sortNums(spec.nums)[spec.nums.length - 1])]);
+      if (gutter && first && last) return { x: (gutter.left + gutter.right) / 2, y: (first.top + last.bottom) / 2 };
+    }
+    if (spec.type === 'trio' || spec.type === 'basket') {
+      var z = rectOf(cells['0']);
+      var n2 = rectOf(cells['2']);
+      if (z && n2) return { x: (n2.left + n2.right) / 2, y: (z.bottom + n2.top) / 2 };
+    }
+    return null;
   }
 
   function pocketColor(p) {
@@ -246,6 +651,29 @@
     verticalWheel: verticalWheel,
     wheelSvg: wheelSvg,
     straightAmt: straightAmt,
-    typeAmt: typeAmt
+    typeAmt: typeAmt,
+    covers: covers,
+    betKey: betKey,
+    sameBet: sameBet,
+    stacked: stacked,
+    describeBet: describeBet,
+    coveredPockets: coveredPockets,
+    hitTest: hitTest,
+    paintChips: paintChips,
+    previewBet: previewBet,
+    clearPreview: clearPreview,
+    pointForBet: pointForBet,
+    sortNums: sortNums,
+    amountForKey: function (bets, key) {
+      return (bets || []).reduce(function (a, b) { return a + (betKey(b) === key ? (b.amount || 0) : 0); }, 0);
+    },
+    removeKey: function (bets, key) {
+      return (bets || []).filter(function (b) { return betKey(b) !== key; });
+    },
+    betFromKey: function (bets, key) {
+      var found = null;
+      (bets || []).forEach(function (b) { if (betKey(b) === key) found = b; });
+      return found;
+    }
   };
 })();

@@ -60,9 +60,7 @@
           bets: slot.round ? (slot.lastBets || slot.bets) : slot.bets,
           european: false,
           bonus: true,
-          prefix: 'ds',
-          modes: true,
-          mode: slot.mode
+          prefix: 'ds'
         }) + '<div class="rules-strip">On the layout ' + api.money(total()) + ' · Bonus pocket is 50% wider · Double hit pays double</div>';
         html += F.splitPlay(stageHtml(), panel);
         return html;
@@ -87,6 +85,8 @@
         F.$('floorBody').className = 'floor-body gilded';
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
+        UI.paintChips(F.$('floorBody'), slot.round ? (slot.lastBets || slot.bets) : slot.bets);
+        bindTable();
         var st = F.$('floorStatus');
         var phase = slot.round && slot.round.phase;
         if (st) {
@@ -104,35 +104,36 @@
         F.sndChip(api);
         api.save(); render();
       }
-
-      function insideFrom(n) {
-        n = n === '00' ? 37 : +n;
-        if (slot.mode === 'split') {
-          var nums = [n];
-          if (n >= 1 && n <= 36) {
-            if (n % 3 !== 0) nums.push(n + 1);
-            else if (n + 3 <= 36) nums.push(n + 3);
-          } else nums = [0, 1];
-          addBet({ type: 'split', nums: nums.map(function (x) { return x === 37 ? '00' : x; }), amount: slot.chip });
-          return;
-        }
-        if (slot.mode === 'street' && n >= 1) {
-          var start = n - ((n - 1) % 3);
-          addBet({ type: 'street', nums: [start, start + 1, start + 2], amount: slot.chip });
-          return;
-        }
-        if (slot.mode === 'corner' && n >= 1) {
-          var a = n, b = n + 1, c = n + 3, d = n + 4;
-          if (n % 3 === 0) { a = n - 1; b = n; c = n + 2; d = n + 3; }
-          addBet({ type: 'corner', nums: [a, b, c, d].filter(function (x) { return x >= 1 && x <= 36; }), amount: slot.chip });
-          return;
-        }
-        if (slot.mode === 'six' && n >= 1) {
-          var s = n - ((n - 1) % 3);
-          addBet({ type: 'six', nums: [s, s + 1, s + 2, s + 3, s + 4, s + 5].filter(function (x) { return x <= 36; }), amount: slot.chip });
-          return;
-        }
-        addBet({ type: 'straight', n: n === 37 ? '00' : n, amount: slot.chip });
+      function placeFelt(bet, cents) {
+        if (slot.round || !bet) return;
+        addBet(Object.assign({}, bet, { amount: cents || slot.chip }));
+      }
+      function removeFelt(key) {
+        if (slot.round || !key) return;
+        slot.undo = slot.undo || [];
+        slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
+        slot.bets = UI.removeKey(slot.bets, key);
+        F.sndChip(api); api.save(); render();
+      }
+      function moveFelt(key, bet) {
+        if (slot.round || !key || !bet) return;
+        var amt = UI.amountForKey(slot.bets, key);
+        if (!amt) return;
+        slot.undo = slot.undo || [];
+        slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
+        slot.bets = UI.removeKey(slot.bets, key);
+        slot.bets.push(Object.assign({}, bet, { amount: amt }));
+        F.sndChip(api); api.save(); render();
+      }
+      function bindTable() {
+        F.bindChips({
+          kind: 'roulette',
+          canBet: function () { return !slot.round && !slot.handpay; },
+          chip: function () { return slot.chip; },
+          place: placeFelt,
+          move: moveFelt,
+          remove: removeFelt
+        });
       }
 
       function dropBall() {
@@ -241,9 +242,8 @@
       return {
         handleAct: function (act, el) {
           if (act === 'chip') { slot.chip = +el.dataset.cents; F.sndChip(api); render(); return true; }
-          if (act === 'ds-straight') { if (!slot.round) insideFrom(el.dataset.n); return true; }
+          if (act === 'ds-straight') { if (!slot.round) addBet({ type: 'straight', n: el.dataset.n === '00' ? '00' : +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'ds-bonus') { if (!slot.round) addBet({ type: 'bonus', amount: slot.chip }); return true; }
-          if (act === 'ds-mode') { slot.mode = slot.mode === el.dataset.id ? '' : el.dataset.id; render(); return true; }
           if (act === 'ds-out') { if (!slot.round) addBet({ type: el.dataset.id, amount: slot.chip }); return true; }
           if (act === 'ds-dozen') { if (!slot.round) addBet({ type: 'dozen', n: +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'ds-col') { if (!slot.round) addBet({ type: 'column', n: +el.dataset.n, amount: slot.chip }); return true; }
@@ -254,7 +254,7 @@
           if (act === 'ds-drop') { dropBall(); return true; }
           if (act === 'ds-bonus-drop') { bonusDrop(); return true; }
           if (act === 'help') {
-            api.openSheet('<h2>DOUBLE SPIN ROULETTE</h2><p>Vertical gravity wheel with 0, 00, 1–36, and a yellow BONUS pocket that is 50% wider. DROP BALL sends the ball through the pegs. A regular pocket pays standard roulette odds. BONUS pays the Bonus bet 11:1 and keeps every bet standing for a free double spin on two concentric rings. One ring pays standard odds, both rings pay double. Bonus on one ring pays 120:1, both rings 1,200:1.</p>' + F.helpFoot(api));
+            api.openSheet('<h2>DOUBLE SPIN ROULETTE</h2><p>Vertical gravity wheel with 0, 00, 1–36, and a yellow BONUS pocket that is 50% wider. Tap or drag chips onto every inside and outside bet, including splits, streets, corners, six-lines, and the top line. BONUS pays the Bonus bet 11:1 and keeps every live bet standing for a free double spin. One ring pays standard odds, both rings pay double.</p>' + F.helpFoot(api));
             return true;
           }
           if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }
@@ -266,7 +266,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

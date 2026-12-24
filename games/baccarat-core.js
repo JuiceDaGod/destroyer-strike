@@ -51,6 +51,8 @@
         + spot('tie', 'TIE 8:1', b.tie)
         + spot('playerPair', 'P PAIR 11:1', b.playerPair)
         + spot('bankerPair', 'B PAIR 11:1', b.bankerPair)
+        + spot('playerDragon', 'P DRAGON', b.playerDragon)
+        + spot('bankerDragon', 'B DRAGON', b.bankerDragon)
         + (cfg.super6 ? spot('super6', 'SUPER 6 12:1', b.super6) : '')
         + '</div>';
       html += F.splitPlay(stage, panel);
@@ -69,7 +71,7 @@
     }
     function totalBet() {
       var b = slot.bets || {};
-      return (b.player || 0) + (b.banker || 0) + (b.tie || 0) + (b.playerPair || 0) + (b.bankerPair || 0) + (b.super6 || 0);
+      return (b.player || 0) + (b.banker || 0) + (b.tie || 0) + (b.playerPair || 0) + (b.bankerPair || 0) + (b.super6 || 0) + (b.playerDragon || 0) + (b.bankerDragon || 0);
     }
     function render() {
       if (!F.$('floorBody')) return;
@@ -77,6 +79,7 @@
       F.$('floorBody').className = 'floor-body';
       F.$('floorBody').innerHTML = body();
       F.setActions(actions());
+      bindTable();
       setStatus(slot.round ? (slot.round.message || 'COUP') : (slot.machine < 500 ? 'INSERT MONEY' : 'PLACE BETS'));
     }
 
@@ -128,18 +131,45 @@
       });
     }
 
+    function placeSpot(id, cents) {
+      if (slot.round) return;
+      slot.bets = slot.bets || {};
+      slot.bets[id] = (slot.bets[id] || 0) + (cents || slot.chip);
+      F.sndChip(api); api.save(); render();
+    }
+    function removeSpot(id) {
+      if (slot.round) return;
+      slot.bets = slot.bets || {};
+      slot.bets[id] = 0;
+      F.sndChip(api); api.save(); render();
+    }
+    function moveSpot(from, to) {
+      if (slot.round || from === to) return;
+      slot.bets = slot.bets || {};
+      var n = slot.bets[from] || 0;
+      if (!n) return;
+      slot.bets[from] = 0;
+      slot.bets[to] = (slot.bets[to] || 0) + n;
+      F.sndChip(api); api.save(); render();
+    }
+    function bindTable() {
+      F.bindChips({
+        kind: 'spots',
+        canBet: function () { return !slot.round && !slot.handpay; },
+        chip: function () { return slot.chip; },
+        place: placeSpot,
+        move: moveSpot,
+        remove: removeSpot
+      });
+    }
+
     F.$('stage').innerHTML = F.chrome(cfg.title);
     render();
     if (slot.handpay) F.openHandpay(api, slot, render);
     return {
       handleAct: function (act, el) {
         if (act === 'chip') { slot.chip = +el.dataset.cents; F.sndChip(api); api.save(); render(); return true; }
-        if (act === 'bac-spot') {
-          if (slot.round) return true;
-          slot.bets = slot.bets || {};
-          slot.bets[el.dataset.id] = (slot.bets[el.dataset.id] || 0) + slot.chip;
-          F.sndChip(api); api.save(); render(); return true;
-        }
+        if (act === 'bac-spot') { placeSpot(el.dataset.id, slot.chip); return true; }
         if (act === 'bac-clear') { slot.bets = {}; api.save(); render(); return true; }
         if (act === 'bac-rebet') { slot.bets = Object.assign({}, slot.lastBets || {}); api.save(); render(); return true; }
         if (act === 'bac-deal') { deal(); return true; }
@@ -153,7 +183,7 @@
       canLeave: canLeave,
       prepareCashOut: prepareCashOut,
       render: render,
-      shutdown: function () { var s = F.$('stage'); if (s) s.innerHTML = ''; }
+      shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
     };
   }
   window.VEBaccarat = { mountBaccarat: mountBaccarat };

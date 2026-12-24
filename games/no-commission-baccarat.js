@@ -14,7 +14,7 @@
         bankerLabel: 'BANKER 1:1',
         super6: true,
         rules: 'Super 6 · Banker pays 1:1 except Banker 6 pays 1:2 · Optional Super 6 side bet 12:1 · Same 8-deck tableau',
-        help: 'Authentic Las Vegas Super 6 / no-commission baccarat. Same 8-deck Punto Banco drawing rules. Banker wins pay even money, except a Banker win with a total of 6 pays 1 to 2. The optional Super 6 side bet pays 12 to 1 when Banker wins with 6. Player 1:1, Tie 8:1, pairs 11:1.'
+        help: 'Authentic Las Vegas Super 6 / no-commission baccarat. Same 8-deck Punto Banco drawing rules. Banker wins pay even money, except a Banker win with a total of 6 pays 1 to 2. Super 6 pays 12 to 1 when Banker wins with 6. Player 1:1, Tie 8:1, pairs 11:1. Dragon Bonus pays a natural win 1:1 or a win by 4–9 points up to 30:1.'
       });
     }
   });

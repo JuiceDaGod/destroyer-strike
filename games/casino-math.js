@@ -228,7 +228,9 @@
     if (type === 'straight') return bet.n === pocket || pocketNum(bet.n) === n ? amt * 36 : 0;
     if (type === 'split') return bet.nums.indexOf(pocket) !== -1 || bet.nums.map(pocketNum).indexOf(n) !== -1 ? amt * 18 : 0;
     if (type === 'street') return !zero && bet.nums.indexOf(n) !== -1 ? amt * 12 : 0;
+    if (type === 'trio') return bet.nums.indexOf(pocket) !== -1 || bet.nums.map(pocketNum).indexOf(n) !== -1 ? amt * 12 : 0;
     if (type === 'corner') return bet.nums.indexOf(pocket) !== -1 || bet.nums.map(pocketNum).indexOf(n) !== -1 ? amt * 9 : 0;
+    if (type === 'basket' || type === 'five' || type === 'topline') return bet.nums.indexOf(pocket) !== -1 || bet.nums.map(pocketNum).indexOf(n) !== -1 ? amt * 7 : 0;
     if (type === 'six') return !zero && bet.nums.indexOf(n) !== -1 ? amt * 6 : 0;
     if (zero) return 0;
     if (type === 'red') return rouletteColor(n) === 'red' ? amt * 2 : 0;
@@ -943,14 +945,20 @@
   }
 
   /* Cosmic Crash: European 0–36 vertical wheel + rocket multiplier. */
-  var COSMIC_MAX = 500;
+  var COSMIC_MAX = 1500;
+  function cosmicStartMult(rng) {
+    rng = rng || Math.random;
+    return 40 + Math.floor(Math.min(0.999, rng()) * 11);
+  }
   function cosmicCrashPoint(rng) {
     rng = rng || Math.random;
-    var r = Math.min(0.999, rng());
-    if (r < 0.02) return 1;
-    var raw = 1.55 / (1 - r);
-    var capped = Math.min(COSMIC_MAX, raw);
-    return Math.max(1, Math.floor(capped * 100) / 100);
+    var r = Math.min(0.999999, rng());
+    var raw;
+    if (r < 0.70) raw = 55 + Math.pow(r / 0.70, 1.35) * 195;
+    else if (r < 0.92) raw = 250 + ((r - 0.70) / 0.22) * 350;
+    else if (r < 0.99) raw = 600 + ((r - 0.92) / 0.07) * 400;
+    else raw = 1000 + ((r - 0.99) / 0.01) * 500;
+    return Math.max(55, Math.min(COSMIC_MAX, Math.floor(raw)));
   }
   function cosmicPocket(rng) {
     rng = rng || Math.random;
@@ -967,11 +975,10 @@
     if (bet.type === 'straight') {
       var hit = bet.n === pocket || pocketNum(bet.n) === n;
       if (!hit) return 0;
-      if (opts.crashed) return amt + amt * 25;
       if (opts.multNumber != null && (opts.multNumber === pocket || pocketNum(opts.multNumber) === n)) {
-        var m = Number(opts.multiplier);
-        if (!Number.isFinite(m) || m < 1) m = 35;
-        return amt + Math.round(amt * m);
+        var m = Math.floor(Number(opts.multiplier));
+        if (!Number.isFinite(m) || m < 40) m = 40;
+        return amt + amt * m;
       }
       return amt * 36;
     }
@@ -1145,7 +1152,7 @@
     anteBonus: anteBonus, pairPlusPay: pairPlusPay, settleThreeCard: settleThreeCard,
     isHandPay: isHandPay,
     COSMIC_MAX: COSMIC_MAX,
-    cosmicCrashPoint: cosmicCrashPoint, cosmicPocket: cosmicPocket, cosmicAssignNumber: cosmicAssignNumber,
+    cosmicStartMult: cosmicStartMult, cosmicCrashPoint: cosmicCrashPoint, cosmicPocket: cosmicPocket, cosmicAssignNumber: cosmicAssignNumber,
     cosmicPays: cosmicPays, settleCosmic: settleCosmic,
     DOUBLE_SPIN_WEIGHT: DOUBLE_SPIN_WEIGHT,
     doubleSpinPocket: doubleSpinPocket, doubleSpinColor: doubleSpinColor,
