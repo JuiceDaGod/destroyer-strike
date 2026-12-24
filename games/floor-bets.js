@@ -384,15 +384,16 @@
     if (flush) return 5;
     return 0;
   }
-  function potOfGoldPay(dealer) {
-    var v = M.bjValue(dealer);
-    if (!v.bust) return 0;
-    var n = dealer.length;
-    if (n >= 7) return 99;
-    if (n === 6) return 49;
-    if (n === 5) return 9;
-    if (n === 4) return 2;
-    return 1;
+  function potOfGoldPay(lammers) {
+    var n = lammers | 0;
+    if (n >= 7) return 1000;
+    if (n === 6) return 300;
+    if (n === 5) return 100;
+    if (n === 4) return 60;
+    if (n === 3) return 30;
+    if (n === 2) return 12;
+    if (n === 1) return 3;
+    return 0;
   }
   function dragonBonusPay(deal, side) {
     var win = side === 'player' ? deal.outcome === 'player' : deal.outcome === 'banker';
@@ -424,7 +425,7 @@
     if (best === 'straightFlush') return 200;
     if (best === 'four') return 50;
     if (best === 'full') return 25;
-    if (best === 'flush') return 20;
+    if (best === 'flush') return 15;
     if (best === 'straight') return 10;
     if (best === 'three') return 5;
     return 0;

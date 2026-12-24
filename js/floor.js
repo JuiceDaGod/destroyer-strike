@@ -62,7 +62,7 @@
   }
 
   function cardHtml(c, extra) {
-    if (!c) return '<div class="pcard back" aria-hidden="true"><i class="pc-crest"></i></div>';
+    if (!c) return '<div class="pcard back' + (extra ? ' ' + extra : '') + '" aria-hidden="true"><i class="pc-crest"></i></div>';
     var M = window.CasinoMath;
     var red = M.isRed(c) ? ' red' : '';
     var rank = M.rankLabel(c);
@@ -277,6 +277,14 @@
     return '';
   }
 
+  function clampAdd(requested, available, spotMax, currentSpot, tableMax, currentTable) {
+    var M = window.CasinoMath;
+    if (M && M.clampAdd) return M.clampAdd(requested, available, spotMax, currentSpot, tableMax, currentTable);
+    requested = Math.max(0, Math.round(requested || 0));
+    available = Math.max(0, Math.round(available || 0));
+    return Math.max(0, Math.min(requested, available));
+  }
+
   function freshBase(extra) {
     return Object.assign({ machine: 0, round: null, handpay: null, lastWin: 0, chip: 500 }, extra || {});
   }
@@ -315,6 +323,9 @@
     finishRound: finishRound,
     pace: pace,
     takeBet: takeBet,
+    clampAdd: clampAdd,
+    SPOT_MAX: 50000,
+    TABLE_MAX: 500000,
     freshBase: freshBase,
     normalizeBase: normalizeBase
   };

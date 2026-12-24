@@ -32,29 +32,29 @@
           return '<i class="bead ' + side + '">' + (tie ? 'T' : '') + '</i>';
         }).join('') + '</div>';
       }).join('');
-      return '<div class="hand-lab">BEAD PLATE</div><div class="roads">' + (beads || '<span class="rules-strip">No coups yet</span>') + '</div>'
-        + '<div class="hand-lab">BIG ROAD</div><div class="roads">' + (big || '') + '</div>';
+      return '<div class="bac-roads"><div><div class="hand-lab">BEAD PLATE</div><div class="roads">' + (beads || '<span class="rules-strip">No coups yet</span>') + '</div></div>'
+        + '<div><div class="hand-lab">BIG ROAD</div><div class="roads">' + (big || '') + '</div></div></div>';
     }
 
     function body() {
       var r = slot.round;
       var b = slot.bets || {};
       var html = '<div class="floor-status" id="floorStatus"></div><div class="rules-strip">' + cfg.rules + '</div>';
-      var stage = '<div class="hand-lab">PLAYER' + (r ? ' · ' + r.deal.playerTotal : '') + '</div><div class="hand-row">'
-        + (r ? r.deal.player.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null)) + '</div>'
-        + '<div class="hand-lab">BANKER' + (r ? ' · ' + r.deal.bankerTotal : '') + '</div><div class="hand-row">'
-        + (r ? r.deal.banker.map(function (c) { return F.cardHtml(c); }).join('') : F.cardHtml(null) + F.cardHtml(null)) + '</div>'
+      var stage = '<div class="card-hands"><div class="card-hand"><div class="hand-lab">PLAYER' + (r ? ' · ' + r.deal.playerTotal : '') + '</div><div class="hand-row">'
+        + (r ? r.deal.player.map(function (c) { return F.cardHtml(c, 'lg'); }).join('') : F.cardHtml(null, 'lg') + F.cardHtml(null, 'lg')) + '</div></div>'
+        + '<div class="card-hand"><div class="hand-lab">BANKER' + (r ? ' · ' + r.deal.bankerTotal : '') + '</div><div class="hand-row">'
+        + (r ? r.deal.banker.map(function (c) { return F.cardHtml(c, 'lg'); }).join('') : F.cardHtml(null, 'lg') + F.cardHtml(null, 'lg')) + '</div></div></div>'
         + roads();
-      var panel = '<div class="game-acts">'
-        + spot('player', 'PLAYER 1:1', b.player)
+      var panel = '<div class="side-row"><div class="game-acts">'
+        + spot('player', 'PLAYER · 1:1', b.player)
         + spot('banker', cfg.bankerLabel, b.banker)
-        + spot('tie', 'TIE 8:1', b.tie)
-        + spot('playerPair', 'P PAIR 11:1', b.playerPair)
-        + spot('bankerPair', 'B PAIR 11:1', b.bankerPair)
-        + spot('playerDragon', 'P DRAGON', b.playerDragon)
-        + spot('bankerDragon', 'B DRAGON', b.bankerDragon)
-        + (cfg.super6 ? spot('super6', 'SUPER 6 12:1', b.super6) : '')
-        + '</div>';
+        + spot('tie', 'TIE · 8:1', b.tie)
+        + spot('playerPair', 'PLAYER PAIR · 11:1', b.playerPair)
+        + spot('bankerPair', 'BANKER PAIR · 11:1', b.bankerPair)
+        + spot('playerDragon', 'PLAYER DRAGON · UP TO 30:1', b.playerDragon)
+        + spot('bankerDragon', 'BANKER DRAGON · UP TO 30:1', b.bankerDragon)
+        + (cfg.super6 ? spot('super6', 'SUPER 6 · 12:1', b.super6) : '')
+        + '</div><button type="button" class="side-info" data-act="bac-side-info" aria-label="Side bets info">i</button></div>';
       html += F.splitPlay(stage, panel);
       return html;
     }
@@ -76,7 +76,7 @@
     function render() {
       if (!F.$('floorBody')) return;
       F.paintMeters(api, slot, totalBet(), slot.lastWin);
-      F.$('floorBody').className = 'floor-body';
+      F.$('floorBody').className = 'floor-body card-table bac-table';
       F.$('floorBody').innerHTML = body();
       F.setActions(actions());
       bindTable();
@@ -134,7 +134,9 @@
     function placeSpot(id, cents) {
       if (slot.round) return;
       slot.bets = slot.bets || {};
-      slot.bets[id] = (slot.bets[id] || 0) + (cents || slot.chip);
+      var add = F.clampAdd(cents || slot.chip, slot.machine - totalBet(), F.SPOT_MAX, slot.bets[id] || 0, F.TABLE_MAX, totalBet());
+      if (!add) return;
+      slot.bets[id] = (slot.bets[id] || 0) + add;
       F.sndChip(api); api.save(); render();
     }
     function removeSpot(id) {
@@ -149,7 +151,9 @@
       var n = slot.bets[from] || 0;
       if (!n) return;
       slot.bets[from] = 0;
-      slot.bets[to] = (slot.bets[to] || 0) + n;
+      var fit = F.clampAdd(n, n, F.SPOT_MAX, slot.bets[to] || 0, F.TABLE_MAX, totalBet());
+      slot.bets[to] = (slot.bets[to] || 0) + fit;
+      if (fit < n) slot.bets[from] = n - fit;
       F.sndChip(api); api.save(); render();
     }
     function bindTable() {
@@ -171,8 +175,25 @@
         if (act === 'chip') { slot.chip = +el.dataset.cents; F.sndChip(api); api.save(); render(); return true; }
         if (act === 'bac-spot') { placeSpot(el.dataset.id, slot.chip); return true; }
         if (act === 'bac-clear') { if (!slot.round) { slot.bets = {}; api.save(); render(); } return true; }
-        if (act === 'bac-rebet') { if (!slot.round) { slot.bets = Object.assign({}, slot.lastBets || {}); api.save(); render(); } return true; }
+        if (act === 'bac-rebet') {
+          if (!slot.round) {
+            slot.bets = {};
+            var last = slot.lastBets || {};
+            Object.keys(last).forEach(function (id) { if (last[id]) placeSpot(id, last[id]); });
+            api.save(); render();
+          }
+          return true;
+        }
         if (act === 'bac-deal') { deal(); return true; }
+        if (act === 'bac-side-info') {
+          api.openSheet('<h2>SIDE BETS</h2>'
+            + '<h3>PLAYER PAIR / BANKER PAIR · 11:1</h3><p>Wins when that hand’s first two cards are a pair of the same rank. Pays 11:1.</p>'
+            + '<h3>TIE · 8:1</h3><p>Wins when Player and Banker finish with the same total. Pays 8:1. Player and Banker bets push.</p>'
+            + '<h3>DRAGON BONUS · UP TO 30:1</h3><p>Bet Player Dragon or Banker Dragon. A natural win pays 1:1. A natural tie pushes. A non-natural win pays by the margin: 4 points 1:1, 5 points 2:1, 6 points 4:1, 7 points 6:1, 8 points 10:1, 9 points 30:1. A win by 1–3 points loses.</p>'
+            + (cfg.super6 ? '<h3>SUPER 6 · 12:1</h3><p>Wins when Banker wins with a total of 6. Pays 12:1.</p>' : '')
+            + '<div class="acts"><button type="button" class="btn ghost" data-act="close">Close</button></div>');
+          return true;
+        }
         if (act === 'help') { api.openSheet('<h2>' + cfg.title + '</h2><p>' + cfg.help + '</p>' + F.helpFoot(api)); return true; }
         if (act === 'hp-credit') { F.payHand(api, slot, 'credit', render); return true; }
         if (act === 'hp-ticket') { F.payHand(api, slot, 'ticket', render); return true; }

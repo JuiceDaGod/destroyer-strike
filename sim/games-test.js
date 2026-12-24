@@ -335,14 +335,31 @@ eq('perfect pair 25:1', M.perfectPairsPay([{ r: 8, s: 1 }, { r: 8, s: 1 }]), 25)
 eq('colored pair 12:1', M.perfectPairsPay([{ r: 8, s: 1 }, { r: 8, s: 2 }]), 12);
 eq('mixed pair 6:1', M.perfectPairsPay([{ r: 8, s: 0 }, { r: 8, s: 1 }]), 6);
 eq('21+3 suited trips 100', M.twentyOnePlusThree([{ r: 7, s: 1 }, { r: 7, s: 1 }], { r: 7, s: 1 }), 100);
+eq('21+3 straight flush 40', M.twentyOnePlusThree([{ r: 5, s: 1 }, { r: 6, s: 1 }], { r: 7, s: 1 }), 40);
+eq('21+3 trips 30', M.twentyOnePlusThree([{ r: 7, s: 0 }, { r: 7, s: 1 }], { r: 7, s: 2 }), 30);
+eq('21+3 straight 10', M.twentyOnePlusThree([{ r: 5, s: 0 }, { r: 6, s: 1 }], { r: 7, s: 2 }), 10);
 eq('21+3 flush 5', M.twentyOnePlusThree([{ r: 2, s: 1 }, { r: 9, s: 1 }], { r: 5, s: 1 }), 5);
-eq('pot of gold 3-card bust 1:1', M.potOfGoldPay([{ r: 10, s: 0 }, { r: 6, s: 1 }, { r: 8, s: 2 }]), 1);
+eq('pot of gold 0 lammers pays 0', M.potOfGoldPay(0), 0);
+eq('pot of gold 1 lammer 3:1', M.potOfGoldPay(1), 3);
+eq('pot of gold 2 lammers 12:1', M.potOfGoldPay(2), 12);
+eq('pot of gold 3 lammers 30:1', M.potOfGoldPay(3), 30);
+eq('pot of gold 4 lammers 60:1', M.potOfGoldPay(4), 60);
+eq('pot of gold 5 lammers 100:1', M.potOfGoldPay(5), 100);
+eq('pot of gold 6 lammers 300:1', M.potOfGoldPay(6), 300);
+eq('pot of gold 7 lammers 1000:1', M.potOfGoldPay(7), 1000);
+eq('pot of gold 8 lammers still 1000:1', M.potOfGoldPay(8), 1000);
 eq('dragon natural win 1:1', M.dragonBonusPay({ outcome: 'player', playerTotal: 9, bankerTotal: 7, player: [{}, {}], banker: [{}, {}] }, 'player'), 1);
+eq('dragon win by 4 pays 1', M.dragonBonusPay({ outcome: 'player', playerTotal: 7, bankerTotal: 3, player: [{}, {}, {}], banker: [{}, {}, {}] }, 'player'), 1);
+eq('dragon win by 5 pays 2', M.dragonBonusPay({ outcome: 'player', playerTotal: 8, bankerTotal: 3, player: [{}, {}, {}], banker: [{}, {}, {}] }, 'player'), 2);
+eq('dragon win by 6 pays 4', M.dragonBonusPay({ outcome: 'banker', playerTotal: 2, bankerTotal: 8, player: [{}, {}, {}], banker: [{}, {}, {}] }, 'banker'), 4);
+eq('dragon win by 7 pays 6', M.dragonBonusPay({ outcome: 'banker', playerTotal: 1, bankerTotal: 8, player: [{}, {}, {}], banker: [{}, {}, {}] }, 'banker'), 6);
+eq('dragon win by 8 pays 10', M.dragonBonusPay({ outcome: 'player', playerTotal: 9, bankerTotal: 1, player: [{}, {}, {}], banker: [{}, {}, {}] }, 'player'), 10);
 eq('dragon win by 9 pays 30', M.dragonBonusPay({ outcome: 'banker', playerTotal: 0, bankerTotal: 9, player: [{}, {}, {}], banker: [{}, {}, {}] }, 'banker'), 30);
-ok('6 card bonus finds a flush or better', M.sixCardBonusPay(
+eq('dragon win by 3 loses', M.dragonBonusPay({ outcome: 'player', playerTotal: 6, bankerTotal: 3, player: [{}, {}, {}], banker: [{}, {}, {}] }, 'player'), 0);
+eq('6 card flush 15', M.sixCardBonusPay(
   [{ r: 2, s: 1 }, { r: 5, s: 1 }, { r: 9, s: 1 }],
   [{ r: 11, s: 1 }, { r: 13, s: 1 }, { r: 3, s: 0 }]
-) >= 20);
+), 15);
 eq('vegas star alias pays 40:1', M.bigSixPay('star', M.BIG_SIX.indexOf('logo'), 100), 4100);
 eq('player dragon included in baccarat settle', M.settleBaccarat({
   outcome: 'player', playerTotal: 9, bankerTotal: 4, player: [{ r: 4 }, { r: 5 }], banker: [{ r: 2 }, { r: 2 }],
@@ -491,10 +508,44 @@ eq('player pair pays 11:1 plus stake', M.settleBaccarat({ outcome: 'player', ban
 eq('super 6 banker non-6 pays 1:1', M.settleBaccarat({ outcome: 'banker', bankerTotal: 8, playerPair: false, bankerPair: false }, { banker: 1000 }, 'super6').payout, 2000);
 eq('dragon natural push on tie', M.dragonBonusPay({ outcome: 'tie', playerTotal: 8, bankerTotal: 8, player: [{}, {}], banker: [{}, {}] }, 'player'), -1);
 eq('pair plus flush 4', M.pairPlusPay([C(2, 1), C(5, 1), C(9, 1)]), 4);
+eq('pair plus straight 6', M.pairPlusPay([C(5), C(6, 1), C(7, 2)]), 6);
+eq('pair plus trips 30', M.pairPlusPay([C(9), C(9, 1), C(9, 2)]), 30);
+eq('ante bonus straight 1', M.anteBonus([C(5), C(6, 1), C(7, 2)]), 1);
+eq('ante bonus trips 4', M.anteBonus([C(9), C(9, 1), C(9, 2)]), 4);
+eq('6 card trips 5', M.sixCardBonusPay(
+  [C(9), C(9, 1), C(2, 2)],
+  [C(9, 3), C(4, 0), C(7, 1)]
+), 5);
+eq('6 card straight 10', M.sixCardBonusPay(
+  [C(5), C(6, 1), C(9, 2)],
+  [C(7, 3), C(8, 0), C(2, 1)]
+), 10);
+eq('6 card full house 25', M.sixCardBonusPay(
+  [C(9), C(9, 1), C(4, 2)],
+  [C(9, 3), C(4, 0), C(2, 1)]
+), 25);
+eq('6 card four of a kind 50', M.sixCardBonusPay(
+  [C(9), C(9, 1), C(9, 2)],
+  [C(9, 3), C(4, 0), C(2, 1)]
+), 50);
+eq('6 card straight flush 200', M.sixCardBonusPay(
+  [C(5, 1), C(6, 1), C(7, 1)],
+  [C(8, 1), C(9, 1), C(2, 0)]
+), 200);
 eq('6 card royal 1000', M.sixCardBonusPay(
   [C(1, 1), C(13, 1), C(12, 1)],
   [C(11, 1), C(10, 1), C(2, 0)]
 ), 1000);
+eq('perfect pairs win accounting', account(10000, 1000, 1000 + 1000 * M.perfectPairsPay([C(8, 1), C(8, 1)])), 35000);
+eq('21+3 suited trips accounting', account(10000, 1000, 1000 + 1000 * 100), 110000);
+eq('pot of gold 3 lammers accounting', account(10000, 1000, 1000 + 1000 * M.potOfGoldPay(3)), 40000);
+eq('banker pair pays 11:1 plus stake', M.settleBaccarat({ outcome: 'banker', bankerTotal: 8, playerPair: false, bankerPair: true }, { bankerPair: 1000 }, 'commission').payout, 12000);
+eq('tie pays 8:1 plus stake', M.settleBaccarat({ outcome: 'tie', bankerTotal: 6, playerTotal: 6, playerPair: false, bankerPair: false }, { tie: 1000 }, 'commission').payout, 9000);
+eq('super 6 side bet pays 12:1 plus stake', M.settleBaccarat({ outcome: 'banker', bankerTotal: 6, playerPair: false, bankerPair: false }, { super6: 1000 }, 'super6').payout, 13000);
+eq('dragon natural win accounting', account(10000, 1000, 1000 + 1000 * M.dragonBonusPay({ outcome: 'player', playerTotal: 9, bankerTotal: 7, player: [{}, {}], banker: [{}, {}] }, 'player')), 11000);
+eq('pair plus pair accounting', account(10000, 1000, 1000 + 1000 * M.pairPlusPay([C(9), C(9, 1), C(3, 2)])), 11000);
+eq('6 card flush accounting', account(10000, 1000, 1000 + 1000 * 15), 25000);
+eq('war tie pays 10:1 plus stake', M.settleWar(C(9), C(9, 1), { ante: 1000, tie: 1000 }).payout, 11000);
 eq('war win accounting', account(10000, 1000, M.settleWar(C(13), C(9), { ante: 1000 }).payout), 11000);
 eq('JoB wheel is a straight', M.evaluateJoB([C(1), C(2, 1), C(3, 2), C(4, 3), C(5)]), 'straight');
 eq('JoB jacks pays 1 per coin', M.videoPokerCredits('job', 'jacks', 5), 5);
@@ -502,6 +553,25 @@ eq('keno 10 spot 5 hits', M.kenoPay(10, 5), 5);
 eq('bingo line in 5 accounting', account(10000, 100, M.bingoPay('line', 5, 100)), 10700);
 eq('big six $20 pays 20:1 plus stake', M.bigSixPay(20, M.BIG_SIX.indexOf(20), 100), 2100);
 eq('destroyer clear accounting', account(10000, 500, 564 * 500), 10000 - 500 + 282000);
+
+/* Smart bet clamping */
+eq('clamp all-in when chip exceeds credits', M.clampAdd(500, 300, 50000, 0, 500000, 0), 300);
+eq('clamp chip down to a $5 spot max', M.clampAdd(1000, 50000, 500, 0, 500000, 0), 500);
+eq('clamp $500 chip to a $100 spot max', M.clampAdd(50000, 100000, 10000, 0, 500000, 0), 10000);
+eq('clamp partial fill up to the spot max', M.clampAdd(2500, 50000, 9000, 7500, 500000, 7500), 1500);
+eq('clamp adds 0 when credits are 0', M.clampAdd(500, 0, 50000, 0, 500000, 0), 0);
+eq('clamp adds 0 when already at the spot max', M.clampAdd(500, 50000, 9000, 9000, 500000, 9000), 0);
+eq('clamp respects remaining table room', M.clampAdd(10000, 50000, 50000, 0, 12000, 9000), 3000);
+eq('2X add clamps to leftover credits', M.clampAdd(2500, 1000, 50000, 2500, 500000, 2500), 1000);
+eq('2X add clamps to leftover spot room', M.clampAdd(4000, 50000, 5000, 4000, 500000, 4000), 1000);
+eq('pass odds 4 max is 3x', M.passOddsMax(4, 1000), 3000);
+eq('pass odds 5 max is 4x', M.passOddsMax(5, 1000), 4000);
+eq('pass odds 6 max is 5x', M.passOddsMax(6, 1000), 5000);
+eq('dont odds max lay is 6x on 3-4-5x', M.dontOddsMax(4, 1000), 6000);
+eq('odds clamp stops at the 3x max', M.clampAdd(5000, 50000, M.passOddsMax(4, 1000), 0, 500000, 1000), 3000);
+eq('video poker coins clamp to affordable max', M.clampStep(5, 5, 500, 1200), 2);
+eq('keno multiplier clamps to affordable max', M.clampStep(10, 10, 1000, 3500), 3);
+eq('bingo cards clamp to affordable max', M.clampStep(4, 4, 1000, 2500), 2);
 
 if (failed) {
   console.error(failed + ' failed');

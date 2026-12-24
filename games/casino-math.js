@@ -812,6 +812,44 @@
 
   function isHandPay(cents) { return (cents | 0) >= HAND_PAY; }
 
+  var SPOT_MAX = 50000;
+  var TABLE_MAX = 500000;
+  function centsOf(v) {
+    v = Math.round(Number(v) || 0);
+    return v > 0 ? v : 0;
+  }
+  /* addAmount = min(requested, availableCredits, spotMax - currentSpot, tableMax - currentTable), floored at 0. */
+  function clampAdd(requested, available, spotMax, currentSpot, tableMax, currentTable) {
+    requested = centsOf(requested);
+    available = centsOf(available);
+    var spotRoom = spotMax == null ? requested : Math.max(0, centsOf(spotMax) - centsOf(currentSpot));
+    var tableRoom = tableMax == null ? requested : Math.max(0, centsOf(tableMax) - centsOf(currentTable));
+    return Math.max(0, Math.min(requested, available, spotRoom, tableRoom));
+  }
+  function oddsMultiple(point) {
+    if (point === 4 || point === 10 || point === 2 || point === 12) return 3;
+    if (point === 5 || point === 9 || point === 3 || point === 11) return 4;
+    if (point === 6 || point === 8) return 5;
+    return 0;
+  }
+  function passOddsMax(point, flat) {
+    return centsOf(flat) * oddsMultiple(point);
+  }
+  function dontOddsMax(point, flat) {
+    /* 3-4-5x: don't odds may be laid so the win equals that multiple. Pays 1:2 / 2:3 / 5:6, so the lay max is 6×. */
+    return oddsMultiple(point) ? centsOf(flat) * 6 : 0;
+  }
+  function clampStep(requested, allowed, unit, credits) {
+    unit = Math.max(1, centsOf(unit) || 1);
+    credits = centsOf(credits);
+    var maxByCredits = Math.floor(credits / unit);
+    var cap = Math.min(allowed | 0, maxByCredits);
+    if (cap < 1) return 0;
+    requested = requested | 0;
+    if (requested < 1) return 1;
+    return Math.min(requested, cap);
+  }
+
   function upRank(card) { return card.r === 1 ? 11 : Math.min(10, card.r); }
   function pairKey(cards) {
     if (!isPair(cards)) return 0;
@@ -1151,6 +1189,9 @@
     evalThree: evalThree, compareThree: compareThree, dealerQualifies: dealerQualifies,
     anteBonus: anteBonus, pairPlusPay: pairPlusPay, settleThreeCard: settleThreeCard,
     isHandPay: isHandPay,
+    SPOT_MAX: SPOT_MAX, TABLE_MAX: TABLE_MAX,
+    clampAdd: clampAdd, oddsMultiple: oddsMultiple,
+    passOddsMax: passOddsMax, dontOddsMax: dontOddsMax, clampStep: clampStep,
     COSMIC_MAX: COSMIC_MAX,
     cosmicStartMult: cosmicStartMult, cosmicCrashPoint: cosmicCrashPoint, cosmicPocket: cosmicPocket, cosmicAssignNumber: cosmicAssignNumber,
     cosmicPays: cosmicPays, settleCosmic: settleCosmic,

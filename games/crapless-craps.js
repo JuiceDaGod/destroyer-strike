@@ -177,8 +177,19 @@
         s[id] = 0;
         return n;
       }
+      function spotMax(id) {
+        var s = slot.slip;
+        if (id === 'passOdds') return M.passOddsMax(s.point, s.pass);
+        if (/^comeodds\d+$/.test(id)) {
+          var pt = +id.slice(8);
+          var bet = (s.come || []).filter(function (c) { return c.point === pt; })[0];
+          return bet ? M.passOddsMax(pt, bet.amount) : 0;
+        }
+        return F.SPOT_MAX;
+      }
       function add(id, cents) {
-        var chip = cents || slot.chip;
+        var chip = F.clampAdd(cents || slot.chip, slot.machine, spotMax(id), spotAmount(id), F.TABLE_MAX, M.slipTotal(slot.slip, true));
+        if (!chip) { if (!spotMax(id)) addAmount(id, 0); return; }
         var msg = F.takeBet(api, slot, chip);
         if (msg) { api.toast(msg); return; }
         if (!addAmount(id, chip)) { slot.machine += chip; return; }
@@ -195,7 +206,9 @@
         if (lockedSpot(from)) { api.toast('That contract bet is locked'); return; }
         var n = takeAmount(from);
         if (!n) return;
-        if (!addAmount(to, n)) { addAmount(from, n); return; }
+        var fit = F.clampAdd(n, n, spotMax(to), spotAmount(to), F.TABLE_MAX, M.slipTotal(slot.slip, true));
+        if (!fit || !addAmount(to, fit)) { addAmount(from, n); return; }
+        if (fit < n) addAmount(from, n - fit);
         F.sndChip(api); api.save(); render();
       }
       function bindTable() {

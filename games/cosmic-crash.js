@@ -129,11 +129,38 @@
 
       function addBet(bet) {
         if (slot.round) return;
+        var spot = UI.amountForKey(slot.bets, UI.betKey(bet));
+        var add = F.clampAdd(bet.amount, slot.machine - total(), F.SPOT_MAX, spot, F.TABLE_MAX, total());
+        if (!add) return;
+        bet = Object.assign({}, bet, { amount: add });
         slot.undo = slot.undo || [];
         slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
         slot.bets.push(bet);
         F.sndChip(api);
         api.save(); render();
+      }
+      function clampLayout(list) {
+        var next = [];
+        var table = 0;
+        (list || []).forEach(function (b) {
+          var spot = UI.amountForKey(next, UI.betKey(b));
+          var add = F.clampAdd(b.amount, slot.machine - table, F.SPOT_MAX, spot, F.TABLE_MAX, table);
+          if (!add) return;
+          next.push(Object.assign({}, b, { amount: add }));
+          table += add;
+        });
+        return next;
+      }
+      function doubleLayout() {
+        var next = [];
+        var table = total();
+        (slot.bets || []).forEach(function (b) {
+          var spot = UI.amountForKey(slot.bets, UI.betKey(b));
+          var add = F.clampAdd(b.amount, slot.machine - table, F.SPOT_MAX, spot, F.TABLE_MAX, table);
+          next.push(Object.assign({}, b, { amount: b.amount + add }));
+          table += add;
+        });
+        return next;
       }
       function placeFelt(bet, cents) {
         if (slot.round || !bet) return;
@@ -371,8 +398,8 @@
           if (act === 'cc-col') { if (!slot.round) addBet({ type: 'column', n: +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'cc-clear') { if (!slot.round) { slot.bets = []; slot.undo = []; api.save(); render(); } return true; }
           if (act === 'cc-undo') { if (!slot.round && slot.undo && slot.undo.length) slot.bets = slot.undo.pop(); api.save(); render(); return true; }
-          if (act === 'cc-double') { if (!slot.round) { slot.bets = (slot.bets || []).map(function (b) { return Object.assign({}, b, { amount: b.amount * 2 }); }); api.save(); render(); } return true; }
-          if (act === 'cc-repeat') { if (!slot.round) { slot.bets = JSON.parse(JSON.stringify(slot.lastBets || [])); api.save(); render(); } return true; }
+          if (act === 'cc-double') { if (!slot.round) { slot.bets = doubleLayout(); api.save(); render(); } return true; }
+          if (act === 'cc-repeat') { if (!slot.round) { slot.bets = clampLayout(slot.lastBets || []); api.save(); render(); } return true; }
           if (act === 'cc-launch') { launch(); return true; }
           if (act === 'cc-lock') { lockAt(currentMult()); return true; }
           if (act === 'cc-drop') { dropBall(); return true; }

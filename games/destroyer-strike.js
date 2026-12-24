@@ -313,10 +313,16 @@
         var bet = betCredits();
         var betCents = bet * slot.denom;
         if (slot.machine < betCents) {
-          busy = false;
-          setStatus('INSERT MONEY');
-          render();
-          return;
+          var affordable = denom().bets.filter(function (n) { return n * slot.denom <= slot.machine; });
+          if (!affordable.length) {
+            busy = false;
+            setStatus('INSERT MONEY');
+            render();
+            return;
+          }
+          slot.betIdx = denom().bets.indexOf(affordable[affordable.length - 1]);
+          bet = betCredits();
+          betCents = bet * slot.denom;
         }
         slot.machine -= betCents;
         api.addWager(betCents);
@@ -718,7 +724,11 @@
       function handleAct(act, el) {
         if (act === 'bet') {
           if (!placing()) return true;
-          slot.betIdx = ((slot.betIdx || 0) + 1) % denom().bets.length;
+          var bets = denom().bets;
+          var nextIdx = ((slot.betIdx || 0) + 1) % bets.length;
+          var guard = 0;
+          while (guard++ < bets.length && bets[nextIdx] * slot.denom > slot.machine) nextIdx = (nextIdx + 1) % bets.length;
+          if (bets[nextIdx] * slot.denom <= slot.machine) slot.betIdx = nextIdx;
           api.sndClick(); api.save(); render(); return true;
         }
         if (act === 'rapid') {

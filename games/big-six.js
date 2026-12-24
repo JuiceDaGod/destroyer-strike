@@ -106,7 +106,9 @@
       function placeSpot(id, cents) {
         if (slot.round) return;
         id = spotId(id);
-        slot.bets[id] = (slot.bets[id] || 0) + (cents || slot.chip);
+        var add = F.clampAdd(cents || slot.chip, slot.machine - total(), F.SPOT_MAX, slot.bets[id] || 0, F.TABLE_MAX, total());
+        if (!add) return;
+        slot.bets[id] = (slot.bets[id] || 0) + add;
         F.sndChip(api); api.save(); render();
       }
       function removeSpot(id) {
@@ -120,7 +122,9 @@
         var n = slot.bets[from] || 0;
         if (!n || from === to) return;
         slot.bets[from] = 0;
-        slot.bets[to] = (slot.bets[to] || 0) + n;
+        var fit = F.clampAdd(n, n, F.SPOT_MAX, slot.bets[to] || 0, F.TABLE_MAX, total());
+        slot.bets[to] = (slot.bets[to] || 0) + fit;
+        if (fit < n) slot.bets[from] = n - fit;
         F.sndChip(api); api.save(); render();
       }
       function bindTable() {
@@ -142,7 +146,15 @@
           if (act === 'chip') { slot.chip = +el.dataset.cents; render(); return true; }
           if (act === 'six-spot') { placeSpot(el.dataset.id, slot.chip); return true; }
           if (act === 'six-clear') { if (!slot.round) { slot.bets = {}; api.save(); render(); } return true; }
-          if (act === 'six-rebet') { if (!slot.round) { slot.bets = Object.assign({}, slot.lastBets || {}); api.save(); render(); } return true; }
+          if (act === 'six-rebet') {
+            if (!slot.round) {
+              slot.bets = {};
+              var last = slot.lastBets || {};
+              SPOTS.forEach(function (s) { if (last[s.id]) placeSpot(s.id, last[s.id]); });
+              api.save(); render();
+            }
+            return true;
+          }
           if (act === 'six-spin') { spin(); return true; }
           if (act === 'help') {
             api.openSheet('<h2>BIG SIX</h2><p>Classic money wheel with 54 stops. Bet $1, $2, $5, $10, $20, Joker, or Vegas Star. Matching spots pay 1:1 through 20:1. Joker and Vegas Star pay 40:1. Drag chips onto a spot, move a stack, or drag it off the felt to pick it up.</p>' + F.helpFoot(api));
