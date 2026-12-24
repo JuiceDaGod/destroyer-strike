@@ -120,7 +120,7 @@ async function boot(page, origin) {
   await page.goto(origin + '/index.html?fast=1', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#amt', { timeout: 8000 });
   await page.click('#amt');
-  await page.type('#amt', '500');
+  await page.type('#amt', '2000');
   await tap(page, '#gate-go');
   await page.waitForSelector('#lobby:not([hidden])', { timeout: 8000 });
 }
@@ -353,6 +353,8 @@ async function auditScreen(page, origin, vp, game) {
   if (game.id === 'lobby') {
     const tiles = await page.$$eval('#floor .tile.live', function (nodes) { return nodes.length; });
     ok(vp.name + ' Lobby has live tiles', tiles >= 17, 'tiles=' + tiles);
+    const updateBtn = await page.$eval('[data-act="update-app"]', function (el) { return (el.textContent || '').trim(); }).catch(function () { return ''; });
+    ok(vp.name + ' Lobby has Update App v1.1.2', /Update App/.test(updateBtn) && /v1\.1\.2/.test(updateBtn), updateBtn);
   } else {
     await placeBet(page, game);
     if (game.chip !== false) {
@@ -496,6 +498,9 @@ async function auditBetting(page, origin, vp) {
     ok(vp.name + ' ' + game.id + ' has pass line', !!(await page.$('[data-dnd-spot="pass"]')));
     ok(vp.name + ' ' + game.id + ' has place 6', !!(await page.$('[data-dnd-spot="p6"]')));
     ok(vp.name + ' ' + game.id + ' has buy 6', !!(await page.$('[data-dnd-spot="b6"]')));
+    ok(vp.name + ' ' + game.id + ' has place 2', !!(await page.$('[data-dnd-spot="p2"]')));
+    ok(vp.name + ' ' + game.id + ' has place 12', !!(await page.$('[data-dnd-spot="p12"]')));
+    ok(vp.name + ' ' + game.id + ' has no seven box', !(await page.$('[data-dnd-spot="p7"]')));
     await tap(page, game.props);
     ok(vp.name + ' ' + game.id + ' props tab shows yo', !!(await page.$(game.yo)));
     ok(vp.name + ' ' + game.id + ' props tab shows ATS', !!(await page.$('[data-dnd-spot="atsAll"]')));
@@ -531,10 +536,17 @@ async function auditBetting(page, origin, vp) {
   ok(vp.name + ' big six has vegas star', !!(await page.$('[data-dnd-spot="logo"]')));
   const star = await page.$('[data-dnd-spot="logo"]');
   if (star) {
+    await star.evaluate(function (el) { el.scrollIntoView({ block: 'center', inline: 'nearest' }); });
     const box = await star.boundingBox();
     await dragChip(page, '[data-act="chip"][data-cents="500"]', box.x + box.width / 2, box.y + box.height / 2);
     ok(vp.name + ' big six drag places vegas star', !!(await page.$('[data-dnd-spot="logo"] .bet-chip')));
   }
+  await goLobby(page);
+  await openGame(page, 'blackjack');
+  ok(vp.name + ' blackjack side-bet info button', !!(await page.$('[data-act="bj-side-info"]')));
+  ok(vp.name + ' blackjack perfect pairs odds badge', /UP TO 25:1/.test(await page.$eval('[data-dnd-spot="perfect"]', function (el) { return el.textContent; })));
+  const cardBox = await page.$eval('.pcard', function (el) { return el.getBoundingClientRect().height; });
+  ok(vp.name + ' blackjack cards are large', cardBox >= (vp.width <= 360 ? 78 : 86), String(cardBox));
   await goLobby(page);
 }
 

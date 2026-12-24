@@ -113,8 +113,8 @@
           F.finishRound(api, slot, {
             payout: pay,
             wagered: wager(),
-            title: pay > 0 ? 'BINGO! +' + api.money(pay) : 'NO BINGO — HOUSE WINS',
-            detail: (notes.join(' · ') || 'No winning pattern') + ' · ' + api.money(pay),
+            title: pay > 0 ? 'BINGO — PAID ' + api.money(pay) : 'NO BINGO — HOUSE WINS',
+            detail: (notes.join(' · ') || 'No winning pattern'),
             note: notes.join(', ') || 'No bingo'
           }, render);
           var st = F.$('floorStatus');
@@ -131,8 +131,8 @@
       if (slot.handpay) F.openHandpay(api, slot, render);
       return {
         handleAct: function (act) {
-          if (act === 'b-n') { if (!slot.round) { slot.cardsN = slot.cardsN === 4 ? 1 : slot.cardsN + 1; slot.cards = []; for (var i = 0; i < slot.cardsN; i++) slot.cards.push(M.bingoCard()); api.save(); render(); } return true; }
-          if (act === 'b-stake') { if (!slot.round) { slot.stake = slot.stake === 100 ? 500 : slot.stake === 500 ? 1000 : 100; api.save(); render(); } return true; }
+          if (act === 'b-n') { if (!slot.round) { slot.cardsN = M.clampStep(slot.cardsN === 4 ? 1 : slot.cardsN + 1, 4, slot.stake, slot.machine) || 1; slot.cards = []; for (var i = 0; i < slot.cardsN; i++) slot.cards.push(M.bingoCard()); api.save(); render(); } return true; }
+          if (act === 'b-stake') { if (!slot.round) { var nextStake = slot.stake === 100 ? 500 : slot.stake === 500 ? 1000 : 100; if (nextStake * slot.cardsN > slot.machine) nextStake = slot.stake; slot.stake = nextStake; api.save(); render(); } return true; }
           if (act === 'b-play') { play(); return true; }
           if (act === 'help') {
             api.openSheet('<h2>BINGO</h2><p>Play 1 to 4 cards. 75-ball draw with auto-daub. Best pattern on each card pays: single line, four corners, X, or blackout. Hitting the pattern in fewer balls raises the multiplier.</p>' + F.helpFoot(api));

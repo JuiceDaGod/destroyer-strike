@@ -61,7 +61,9 @@
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, total(), slot.lastWin);
-        F.$('floorBody').className = 'floor-body felt-red';
+        F.$('floorBody').className = 'floor-body neon-roulette';
+        var cab = F.$('cabinet');
+        if (cab) cab.classList.add('neon-cab');
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
         UI.paintChips(F.$('floorBody'), slot.round ? (slot.lastBets || slot.bets) : slot.bets);
@@ -71,11 +73,38 @@
       }
 
       function addBet(bet) {
+        var spot = UI.amountForKey(slot.bets, UI.betKey(bet));
+        var add = F.clampAdd(bet.amount, slot.machine - total(), F.SPOT_MAX, spot, F.TABLE_MAX, total());
+        if (!add) return;
+        bet = Object.assign({}, bet, { amount: add });
         slot.undo = slot.undo || [];
         slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
         slot.bets.push(bet);
         F.sndChip(api);
         api.save(); render();
+      }
+      function clampLayout(list) {
+        var next = [];
+        var table = 0;
+        (list || []).forEach(function (b) {
+          var spot = UI.amountForKey(next, UI.betKey(b));
+          var add = F.clampAdd(b.amount, slot.machine - table, F.SPOT_MAX, spot, F.TABLE_MAX, table);
+          if (!add) return;
+          next.push(Object.assign({}, b, { amount: add }));
+          table += add;
+        });
+        return next;
+      }
+      function doubleLayout() {
+        var next = [];
+        var table = total();
+        (slot.bets || []).forEach(function (b) {
+          var spot = UI.amountForKey(slot.bets, UI.betKey(b));
+          var add = F.clampAdd(b.amount, slot.machine - table, F.SPOT_MAX, spot, F.TABLE_MAX, table);
+          next.push(Object.assign({}, b, { amount: b.amount + add }));
+          table += add;
+        });
+        return next;
       }
       function placeFelt(bet, cents) {
         if (slot.round || !bet) return;
@@ -141,7 +170,7 @@
         var tick = function () {
           if (!slot.round) return;
           if (i++ < ticks) { F.sndWheel(api); api.wait(Math.round(spinMs / ticks)).then(tick); return; }
-          var settled = M.settleRoulette(slot.bets, pocket);
+          var settled = M.settleRoulette(slot.lastBets || slot.bets, pocket);
           var wagered = slot.round.wagered;
           slot.history = (slot.history || []).concat([pocket]).slice(-40);
           slot.lastPocket = pocket;
@@ -149,12 +178,12 @@
           slot.round = null;
           busy = false;
           var col = color(pocket).toUpperCase();
-          var title = settled.payout > wagered ? '#' + pocket + ' ' + col + ' — YOU WIN ' + api.money(settled.payout) : (settled.payout > 0 ? '#' + pocket + ' ' + col + ' — ' + api.money(settled.payout) + ' BACK' : '#' + pocket + ' ' + col + ' — HOUSE WINS');
+          var title = settled.payout > wagered ? '#' + pocket + ' ' + col + ' — PAID ' + api.money(settled.payout) : (settled.payout > 0 ? '#' + pocket + ' ' + col + ' — ' + api.money(settled.payout) + ' BACK' : '#' + pocket + ' ' + col + ' — HOUSE WINS');
           F.finishRound(api, slot, {
             payout: settled.payout,
             wagered: wagered,
             title: title,
-            detail: 'Winning number ' + pocket + ' ' + col + ' · paid ' + api.money(settled.payout),
+            detail: 'Winning number ' + pocket + ' ' + col,
             note: 'Roulette ' + pocket
           }, render);
           var st = F.$('floorStatus');
@@ -173,10 +202,10 @@
           if (act === 'r-out') { if (!slot.round) addBet({ type: el.dataset.id, amount: slot.chip }); return true; }
           if (act === 'r-dozen') { if (!slot.round) addBet({ type: 'dozen', n: +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'r-col') { if (!slot.round) addBet({ type: 'column', n: +el.dataset.n, amount: slot.chip }); return true; }
-          if (act === 'r-clear') { slot.bets = []; slot.undo = []; api.save(); render(); return true; }
-          if (act === 'r-undo') { if (slot.undo && slot.undo.length) slot.bets = slot.undo.pop(); api.save(); render(); return true; }
-          if (act === 'r-double') { slot.bets = (slot.bets || []).map(function (b) { return Object.assign({}, b, { amount: b.amount * 2 }); }); api.save(); render(); return true; }
-          if (act === 'r-repeat') { slot.bets = JSON.parse(JSON.stringify(slot.lastBets || [])); api.save(); render(); return true; }
+          if (act === 'r-clear') { if (!slot.round) { slot.bets = []; slot.undo = []; api.save(); render(); } return true; }
+          if (act === 'r-undo') { if (!slot.round && slot.undo && slot.undo.length) slot.bets = slot.undo.pop(); api.save(); render(); return true; }
+          if (act === 'r-double') { if (!slot.round) { slot.bets = doubleLayout(); api.save(); render(); } return true; }
+          if (act === 'r-repeat') { if (!slot.round) { slot.bets = clampLayout(slot.lastBets || []); api.save(); render(); } return true; }
           if (act === 'r-euro') { if (!slot.round) { slot.european = !slot.european; slot.bets = []; api.save(); render(); } return true; }
           if (act === 'r-spin') { spin(); return true; }
           if (act === 'help') {
@@ -192,7 +221,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var cab = F.$('cabinet'); if (cab) cab.classList.remove('neon-cab'); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

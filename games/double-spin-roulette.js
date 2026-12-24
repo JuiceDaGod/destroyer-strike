@@ -25,14 +25,6 @@
       function stageHtml() {
         var phase = slot.round && slot.round.phase;
         var html = '<div class="cosmic-stage">';
-        html += '<div class="plinko" id="dsPlinko">';
-        for (var r = 0; r < 5; r++) {
-          html += '<div class="plinko-row">';
-          var cols = r % 2 ? 6 : 5;
-          for (var c = 0; c < cols; c++) html += '<i class="peg"></i>';
-          html += '</div>';
-        }
-        html += '<i class="dropball" id="dsBall" hidden></i></div>';
         if (phase === 'bonus' || phase === 'bonus-land') {
           html += UI.verticalWheel({
             dual: true,
@@ -46,7 +38,10 @@
             pockets: UI.DOUBLE,
             spinning: phase === 'drop' || phase === 'land',
             win: slot.lastPocket != null && !slot.round ? slot.lastPocket : '',
-            hub: 'VE'
+            hub: '',
+            pegs: true,
+            plinkoId: 'dsPlinko',
+            ballId: 'dsBall'
           });
         }
         html += '</div>';
@@ -82,7 +77,9 @@
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, slot.round ? slot.round.wagered : total(), slot.lastWin);
-        F.$('floorBody').className = 'floor-body gilded';
+        F.$('floorBody').className = 'floor-body neon-roulette';
+        var cab = F.$('cabinet');
+        if (cab) cab.classList.add('neon-cab');
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
         UI.paintChips(F.$('floorBody'), slot.round ? (slot.lastBets || slot.bets) : slot.bets);
@@ -98,11 +95,38 @@
 
       function addBet(bet) {
         if (slot.round) return;
+        var spot = UI.amountForKey(slot.bets, UI.betKey(bet));
+        var add = F.clampAdd(bet.amount, slot.machine - total(), F.SPOT_MAX, spot, F.TABLE_MAX, total());
+        if (!add) return;
+        bet = Object.assign({}, bet, { amount: add });
         slot.undo = slot.undo || [];
         slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
         slot.bets.push(bet);
         F.sndChip(api);
         api.save(); render();
+      }
+      function clampLayout(list) {
+        var next = [];
+        var table = 0;
+        (list || []).forEach(function (b) {
+          var spot = UI.amountForKey(next, UI.betKey(b));
+          var add = F.clampAdd(b.amount, slot.machine - table, F.SPOT_MAX, spot, F.TABLE_MAX, table);
+          if (!add) return;
+          next.push(Object.assign({}, b, { amount: add }));
+          table += add;
+        });
+        return next;
+      }
+      function doubleLayout() {
+        var next = [];
+        var table = total();
+        (slot.bets || []).forEach(function (b) {
+          var spot = UI.amountForKey(slot.bets, UI.betKey(b));
+          var add = F.clampAdd(b.amount, slot.machine - table, F.SPOT_MAX, spot, F.TABLE_MAX, table);
+          next.push(Object.assign({}, b, { amount: b.amount + add }));
+          table += add;
+        });
+        return next;
       }
       function placeFelt(bet, cents) {
         if (slot.round || !bet) return;
@@ -186,8 +210,7 @@
         api.wait(F.pace(api, 'wheel')).then(function () {
           if (!slot.round) { busy = false; return; }
           var rest = (slot.lastBets || []).filter(function (b) { return b.type !== 'bonus'; });
-          var bonusBets = (slot.lastBets || []).filter(function (b) { return b.type === 'bonus'; });
-          var ring = M.settleDoubleSpinBonus(rest.concat(bonusBets), inner, outer);
+          var ring = M.settleDoubleSpinBonus(rest, inner, outer);
           var pay = (slot.round.bonusPay || 0) + ring.payout;
           slot.history = (slot.history || []).concat([inner, outer]).slice(-40);
           finishRound(pay, 'Double Spin bonus ' + inner + '/' + outer);
@@ -200,12 +223,12 @@
         slot.bets = [];
         slot.round = null;
         busy = false;
-        var title = payout > wagered ? 'YOU WIN! +' + api.money(payout) : (payout > 0 ? note + ' — ' + api.money(payout) : note + ' — HOUSE WINS');
+        var title = payout > wagered ? 'PAID ' + api.money(payout) : (payout > 0 ? note + ' — ' + api.money(payout) : note + ' — HOUSE WINS');
         F.finishRound(api, slot, {
           payout: payout,
           wagered: wagered,
           title: title,
-          detail: note + ' · paid ' + api.money(payout),
+          detail: note,
           note: note
         }, render);
         var st = F.$('floorStatus');
@@ -218,8 +241,7 @@
           var inner = slot.round.inner != null ? slot.round.inner : M.doubleSpinPocket();
           var outer = slot.round.outer != null ? slot.round.outer : M.doubleSpinPocket();
           var rest = (slot.lastBets || []).filter(function (b) { return b.type !== 'bonus'; });
-          var bonusBets = (slot.lastBets || []).filter(function (b) { return b.type === 'bonus'; });
-          var ring = M.settleDoubleSpinBonus(rest.concat(bonusBets), inner, outer);
+          var ring = M.settleDoubleSpinBonus(rest, inner, outer);
           finishRound((slot.round.bonusPay || 0) + ring.payout, 'Double Spin cash-out bonus');
           return;
         }
@@ -229,8 +251,7 @@
           var inner2 = M.doubleSpinPocket();
           var outer2 = M.doubleSpinPocket();
           var rest2 = (slot.lastBets || []).filter(function (b) { return b.type !== 'bonus'; });
-          var bonusBets2 = (slot.lastBets || []).filter(function (b) { return b.type === 'bonus'; });
-          finishRound(bonusPay + M.settleDoubleSpinBonus(rest2.concat(bonusBets2), inner2, outer2).payout, 'Double Spin cash-out');
+          finishRound(bonusPay + M.settleDoubleSpinBonus(rest2, inner2, outer2).payout, 'Double Spin cash-out');
           return;
         }
         finishRound(M.settleDoubleSpin(slot.lastBets || slot.bets, pocket).payout, 'Double Spin ' + pocket);
@@ -249,8 +270,8 @@
           if (act === 'ds-col') { if (!slot.round) addBet({ type: 'column', n: +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'ds-clear') { if (!slot.round) { slot.bets = []; slot.undo = []; api.save(); render(); } return true; }
           if (act === 'ds-undo') { if (!slot.round && slot.undo && slot.undo.length) slot.bets = slot.undo.pop(); api.save(); render(); return true; }
-          if (act === 'ds-double') { if (!slot.round) { slot.bets = (slot.bets || []).map(function (b) { return Object.assign({}, b, { amount: b.amount * 2 }); }); api.save(); render(); } return true; }
-          if (act === 'ds-repeat') { if (!slot.round) { slot.bets = JSON.parse(JSON.stringify(slot.lastBets || [])); api.save(); render(); } return true; }
+          if (act === 'ds-double') { if (!slot.round) { slot.bets = doubleLayout(); api.save(); render(); } return true; }
+          if (act === 'ds-repeat') { if (!slot.round) { slot.bets = clampLayout(slot.lastBets || []); api.save(); render(); } return true; }
           if (act === 'ds-drop') { dropBall(); return true; }
           if (act === 'ds-bonus-drop') { bonusDrop(); return true; }
           if (act === 'help') {
@@ -266,7 +287,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var cab = F.$('cabinet'); if (cab) cab.classList.remove('neon-cab'); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

@@ -12,6 +12,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (M) {
   var PLACE_STD = [4, 5, 6, 8, 9, 10];
   var PLACE_ALL = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
+  var HOP_KEYS = ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '2-2', '2-3', '2-4', '2-5', '2-6', '3-3', '3-4', '3-5', '3-6', '4-4', '4-5', '4-6', '5-5', '5-6', '6-6'];
   var HARD = [4, 6, 8, 10];
   var SMALL = [2, 3, 4, 5, 6];
   var TALL = [8, 9, 10, 11, 12];
@@ -35,14 +36,30 @@
     nums.forEach(function (n) { hits[n] = !!(src.hits && src.hits[n]); });
     return { bet: src.bet | 0, hits: hits };
   }
+  function hopKey(a, b) {
+    a = a | 0; b = b | 0;
+    return a < b ? a + '-' + b : b + '-' + a;
+  }
+  function copyHops(src) {
+    var o = {};
+    HOP_KEYS.forEach(function (k) { o[k] = (src && src[k]) | 0; });
+    return o;
+  }
+  function hopPay(key, amount) {
+    if (!amount) return 0;
+    var parts = String(key).split('-');
+    var hard = parts[0] === parts[1];
+    return amount + amount * (hard ? 30 : 15);
+  }
 
   function emptyCrapsSlip(crapless) {
     return {
       pass: 0, dont: 0, passOdds: 0, dontOdds: 0,
       come: [], dontCome: [],
-      place: copyMap(null, crapless ? PLACE_ALL : PLACE_STD),
-      buy: copyMap(null, crapless ? PLACE_ALL : PLACE_STD),
-      lay: copyMap(null, PLACE_STD),
+      place: copyMap(null, PLACE_ALL),
+      buy: copyMap(null, PLACE_ALL),
+      lay: copyMap(null, PLACE_ALL),
+      hops: copyHops(null),
       field: 0, hard: zeros(HARD),
       any7: 0, anyCraps: 0, ce: 0, horn: 0, whirl: 0,
       aces: 0, aceDeuce: 0, yo: 0, boxcars: 0,
@@ -50,7 +67,7 @@
       atsSmall: { bet: 0, hits: {} },
       atsTall: { bet: 0, hits: {} },
       atsAll: { bet: 0, hits: {} },
-      working: false,
+      working: true,
       point: 0
     };
   }
@@ -60,8 +77,8 @@
     if (num === 4 || num === 10) win = amount * 2;
     else if (num === 5 || num === 9) win = Math.floor(amount * 3 / 2);
     else if (num === 6 || num === 8) win = Math.floor(amount * 6 / 5);
-    else if (crapless && (num === 2 || num === 12)) win = amount * 6;
-    else if (crapless && (num === 3 || num === 11)) win = amount * 3;
+    else if (num === 2 || num === 12) win = amount * 6;
+    else if (num === 3 || num === 11) win = amount * 3;
     if (!win) return 0;
     return amount + win - Math.floor(win * 5 / 100);
   }
@@ -70,6 +87,8 @@
     if (num === 4 || num === 10) win = Math.floor(amount / 2);
     else if (num === 5 || num === 9) win = Math.floor(amount * 2 / 3);
     else if (num === 6 || num === 8) win = Math.floor(amount * 5 / 6);
+    else if (num === 3 || num === 11) win = Math.floor(amount / 3);
+    else if (num === 2 || num === 12) win = Math.floor(amount / 6);
     if (!win) return 0;
     return amount + win - Math.floor(win * 5 / 100);
   }
@@ -176,7 +195,7 @@
     var comeOut = !point;
     var notes = [];
     var payRef = { pay: 0 };
-    var places = crapless ? PLACE_ALL : PLACE_STD;
+    var places = PLACE_ALL;
     var next = emptyCrapsSlip(crapless);
     next.pass = slip.pass | 0;
     next.dont = crapless ? 0 : (slip.dont | 0);
@@ -186,7 +205,8 @@
     next.dontCome = crapless ? [] : cloneCome(slip.dontCome);
     next.place = copyMap(slip.place, places);
     next.buy = copyMap(slip.buy, places);
-    next.lay = crapless ? zeros(PLACE_STD) : copyMap(slip.lay, PLACE_STD);
+    next.lay = crapless ? zeros(PLACE_ALL) : copyMap(slip.lay, PLACE_ALL);
+    next.hops = copyHops(slip.hops);
     next.field = slip.field | 0;
     next.hard = copyMap(slip.hard, HARD);
     next.any7 = slip.any7 | 0;
@@ -255,17 +275,21 @@
           next.buy[n] = 0;
         } else if (total === n) {
           if (next.place[n]) {
-            payRef.pay += crapless ? M.craplessPlacePay(n, next.place[n]) : M.placePay(n, next.place[n]);
-            notes.push('Place ' + n);
+            /* Place stays up: stake remains on the felt, credits receive profit only. */
+            var placeFull = M.placePay(n, next.place[n]);
+            payRef.pay += Math.max(0, placeFull - next.place[n]);
+            notes.push('Place ' + n + ' profit, stake stays up');
           }
           if (next.buy[n]) {
-            payRef.pay += buyPay(n, next.buy[n], crapless);
-            notes.push('Buy ' + n);
+            /* Buy stays up: stake remains on the felt, credits receive true-odds profit minus 5% vig. */
+            var buyFull = buyPay(n, next.buy[n], true);
+            payRef.pay += Math.max(0, buyFull - next.buy[n]);
+            notes.push('Buy ' + n + ' profit, stake stays up');
           }
         }
       });
       if (!crapless) {
-        PLACE_STD.forEach(function (n) {
+        PLACE_ALL.forEach(function (n) {
           if (!next.lay[n]) return;
           if (total === 7) {
             payRef.pay += layPay(n, next.lay[n]);
@@ -285,7 +309,10 @@
 
     if (next.field) {
       if (total === 2) { payRef.pay += next.field * 3; notes.push('Field 2 pays 2:1'); }
-      else if (total === 12) { payRef.pay += next.field * 4; notes.push('Field 12 pays 3:1'); }
+      else if (total === 12) {
+        if (crapless) { payRef.pay += next.field * 3; notes.push('Field 12 pays 2:1'); }
+        else { payRef.pay += next.field * 4; notes.push('Field 12 pays 3:1'); }
+      }
       else if (total === 3 || total === 4 || total === 9 || total === 10 || total === 11) {
         payRef.pay += next.field * 2; notes.push('Field wins');
       }
@@ -316,6 +343,16 @@
     if (next.aceDeuce) { if (total === 3) { payRef.pay += next.aceDeuce * 16; notes.push('Ace-Deuce 15:1'); } next.aceDeuce = 0; }
     if (next.yo) { if (total === 11) { payRef.pay += next.yo * 16; notes.push('Yo 15:1'); } next.yo = 0; }
     if (next.boxcars) { if (total === 12) { payRef.pay += next.boxcars * 31; notes.push('Boxcars 30:1'); } next.boxcars = 0; }
+    var rolledHop = hopKey(a, b);
+    HOP_KEYS.forEach(function (key) {
+      var amt = next.hops[key] | 0;
+      if (!amt) return;
+      if (key === rolledHop) {
+        payRef.pay += hopPay(key, amt);
+        notes.push('Hop ' + key);
+      }
+      next.hops[key] = 0;
+    });
 
     if (next.big6) {
       if (total === 6) { payRef.pay += next.big6 * 2; notes.push('Big 6'); next.big6 = 0; }
@@ -332,11 +369,39 @@
     var tall = resolveAts(next.atsTall, TALL, total, notes, 'All Tall', 30);
     if (tall.paid) payRef.pay += tall.paid;
     next.atsTall = { bet: tall.bet, hits: tall.hits };
-    var all = resolveAts(next.atsAll, SMALL.concat(TALL), total, notes, 'Make \'Em All', 150);
+    var all = resolveAts(next.atsAll, SMALL.concat(TALL), total, notes, crapless ? 'Roll Em All' : 'Make Em All', crapless ? 155 : 150);
     if (all.paid) payRef.pay += all.paid;
     next.atsAll = { bet: all.bet, hits: all.hits };
 
     return { payout: payRef.pay, keep: next, comeOut: comeOut, point: next.point, total: total, notes: notes };
+  }
+
+  function dicePairs(total) {
+    var pairs = [];
+    for (var a = 1; a <= 6; a++) {
+      var b = total - a;
+      if (b >= 1 && b <= 6 && a <= b) pairs.push([a, b]);
+    }
+    return pairs;
+  }
+  function previewNet(slip, dice, crapless) {
+    var before = slipTotal(slip, crapless);
+    var result = resolveFullCraps(slip, dice, crapless);
+    var after = slipTotal(result.keep, crapless);
+    return result.payout - (before - after);
+  }
+  function crapsWinPreview(slip, crapless) {
+    var out = {};
+    for (var total = 2; total <= 12; total++) {
+      var pairs = dicePairs(total);
+      var easy = null;
+      pairs.forEach(function (p) { if (!easy && p[0] !== p[1]) easy = p; });
+      out[total] = previewNet(slip, easy || pairs[0], !!crapless);
+    }
+    return out;
+  }
+  function crapsAcrossNumbers(point) {
+    return PLACE_ALL.filter(function (n) { return n !== (point | 0); });
   }
 
   function slipTotal(slip, crapless) {
@@ -348,12 +413,12 @@
       + ((slip.atsSmall && slip.atsSmall.bet) || 0) + ((slip.atsTall && slip.atsTall.bet) || 0) + ((slip.atsAll && slip.atsAll.bet) || 0);
     (slip.come || []).forEach(function (c) { n += (c.amount || 0) + (c.odds || 0); });
     (slip.dontCome || []).forEach(function (c) { n += (c.amount || 0) + (c.odds || 0); });
-    var places = crapless ? PLACE_ALL : PLACE_STD;
-    places.forEach(function (p) {
+    PLACE_ALL.forEach(function (p) {
       n += (slip.place && slip.place[p]) || 0;
       n += (slip.buy && slip.buy[p]) || 0;
     });
-    if (!crapless) PLACE_STD.forEach(function (p) { n += (slip.lay && slip.lay[p]) || 0; });
+    if (!crapless) PLACE_ALL.forEach(function (p) { n += (slip.lay && slip.lay[p]) || 0; });
+    HOP_KEYS.forEach(function (k) { n += (slip.hops && slip.hops[k]) || 0; });
     HARD.forEach(function (p) { n += (slip.hard && slip.hard[p]) || 0; });
     return n;
   }
@@ -380,15 +445,16 @@
     if (flush) return 5;
     return 0;
   }
-  function potOfGoldPay(dealer) {
-    var v = M.bjValue(dealer);
-    if (!v.bust) return 0;
-    var n = dealer.length;
-    if (n >= 7) return 99;
-    if (n === 6) return 49;
-    if (n === 5) return 9;
-    if (n === 4) return 2;
-    return 1;
+  function potOfGoldPay(lammers) {
+    var n = lammers | 0;
+    if (n >= 7) return 1000;
+    if (n === 6) return 300;
+    if (n === 5) return 100;
+    if (n === 4) return 60;
+    if (n === 3) return 30;
+    if (n === 2) return 12;
+    if (n === 1) return 3;
+    return 0;
   }
   function dragonBonusPay(deal, side) {
     var win = side === 'player' ? deal.outcome === 'player' : deal.outcome === 'banker';
@@ -420,7 +486,7 @@
     if (best === 'straightFlush') return 200;
     if (best === 'four') return 50;
     if (best === 'full') return 25;
-    if (best === 'flush') return 20;
+    if (best === 'flush') return 15;
     if (best === 'straight') return 10;
     if (best === 'three') return 5;
     return 0;
@@ -465,6 +531,11 @@
     emptyCrapsSlip: emptyCrapsSlip,
     buyPay: buyPay,
     layPay: layPay,
+    hopKey: hopKey,
+    hopPay: hopPay,
+    HOP_KEYS: HOP_KEYS,
+    crapsWinPreview: crapsWinPreview,
+    crapsAcrossNumbers: crapsAcrossNumbers,
     hornPay: hornPay,
     whirlPay: whirlPay,
     cePay: cePay,

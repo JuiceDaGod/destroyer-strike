@@ -2,14 +2,15 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ANDROID="$ROOT/android"
-KEYSTORE="${VEGAS_KEYSTORE:-$ANDROID/vegas-release.jks}"
-STORE_PASS="${VEGAS_STORE_PASS:-vegas-release}"
+KEYSTORE="${VEGAS_KEYSTORE:-$ANDROID/app/vegas-experience.keystore}"
+STORE_PASS="${VEGAS_STORE_PASS:-vegas-experience}"
 KEY_ALIAS="${VEGAS_KEY_ALIAS:-vegas}"
-KEY_PASS="${VEGAS_KEY_PASS:-vegas-release}"
+KEY_PASS="${VEGAS_KEY_PASS:-vegas-experience}"
 JAVA_HOME="${JAVA_HOME:-}"
 if [[ -z "$JAVA_HOME" ]]; then
-  if [[ -x "$HOME/jdk17/bin/java" ]]; then JAVA_HOME="$HOME/jdk17"
-  elif [[ -x /usr/lib/jvm/java-17-openjdk-amd64/bin/java ]]; then JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+  if [[ -x /usr/lib/jvm/java-17-openjdk-amd64/bin/java ]]; then JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+  elif [[ -x "$HOME/jdk17/bin/java" ]]; then JAVA_HOME="$HOME/jdk17"
+  elif [[ -x /usr/lib/jvm/java-21-openjdk-amd64/bin/java ]]; then JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
   fi
 fi
 export JAVA_HOME
@@ -19,12 +20,9 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME
 "$ROOT/android/sync-www.sh"
 
 if [[ ! -f "$KEYSTORE" ]]; then
-  keytool -genkeypair -v \
-    -keystore "$KEYSTORE" \
-    -alias "$KEY_ALIAS" \
-    -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
-    -dname "CN=Vegas Experience, OU=Play Money, O=Vegas Experience, L=Las Vegas, ST=NV, C=US"
+  echo "Permanent keystore missing: $KEYSTORE" >&2
+  echo "Every Vegas Experience APK must be signed with android/app/vegas-experience.keystore." >&2
+  exit 1
 fi
 
 GRADLE_BIN="${GRADLE_BIN:-}"
@@ -68,6 +66,6 @@ rm -f "$STRIPPED"
   --out "$OUT" \
   "$ROOT/VegasExperience-aligned.apk"
 rm -f "$ROOT/VegasExperience-aligned.apk"
-"$BUILD_TOOLS/apksigner" verify --verbose "$OUT"
+"$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT"
 "$BUILD_TOOLS/aapt2" dump badging "$OUT" | sed -n '1,20p'
 ls -lh "$OUT"

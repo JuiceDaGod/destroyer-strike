@@ -10,23 +10,24 @@ android {
         applicationId "com.vegasexperience.casino"
         minSdk 24
         targetSdk 35
-        versionCode 3
-        versionName "1.1.1"
+        versionCode 4
+        versionName "1.1.2"
     }
 
     signingConfigs {
         release {
-            def store = System.getenv("VEGAS_KEYSTORE") ?: "${rootDir}/vegas-release.jks"
+            def store = System.getenv("VEGAS_KEYSTORE") ?: "${projectDir}/vegas-experience.keystore"
             storeFile file(store)
-            storePassword System.getenv("VEGAS_STORE_PASS") ?: "vegas-release"
+            storePassword System.getenv("VEGAS_STORE_PASS") ?: "vegas-experience"
             keyAlias System.getenv("VEGAS_KEY_ALIAS") ?: "vegas"
-            keyPassword System.getenv("VEGAS_KEY_PASS") ?: "vegas-release"
+            keyPassword System.getenv("VEGAS_KEY_PASS") ?: "vegas-experience"
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
         }
         debug {
             signingConfig signingConfigs.release

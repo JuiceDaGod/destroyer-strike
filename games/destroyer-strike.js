@@ -313,10 +313,16 @@
         var bet = betCredits();
         var betCents = bet * slot.denom;
         if (slot.machine < betCents) {
-          busy = false;
-          setStatus('INSERT MONEY');
-          render();
-          return;
+          var affordable = denom().bets.filter(function (n) { return n * slot.denom <= slot.machine; });
+          if (!affordable.length) {
+            busy = false;
+            setStatus('INSERT MONEY');
+            render();
+            return;
+          }
+          slot.betIdx = denom().bets.indexOf(affordable[affordable.length - 1]);
+          bet = betCredits();
+          betCents = bet * slot.denom;
         }
         slot.machine -= betCents;
         api.addWager(betCents);
@@ -507,8 +513,8 @@
           render();
           if (window.VEFloor) {
             window.VEFloor.announce(api, slot, {
-              title: 'YOU WIN! +' + api.money(pay),
-              detail: sc.mult + '× · hand pay ' + api.money(pay),
+              title: 'PAID ' + api.money(pay),
+              detail: sc.mult + '× on ' + api.money(round.betCents) + ' · hand pay ' + api.money(pay) + ' · Total bet ' + api.money(round.betCents) + ' · Total paid ' + api.money(pay),
               payout: pay,
               wagered: round.betCents,
               tone: 'win'
@@ -531,8 +537,8 @@
         return celebrate(pay, sc).then(function () {
           if (!window.VEFloor) return;
           window.VEFloor.announce(api, slot, {
-            title: pay > 0 ? 'YOU WIN! +' + api.money(pay) : 'NO WIN — HOUSE WINS',
-            detail: (sc.mult || 0) + '× · paid ' + api.money(pay),
+            title: pay > 0 ? 'PAID ' + api.money(pay) : 'NO WIN — HOUSE WINS',
+            detail: (sc.mult || 0) + '× on ' + api.money(round.betCents) + ' · Total bet ' + api.money(round.betCents) + ' · Total paid ' + api.money(pay) + ' · Net ' + api.money(pay - round.betCents),
             payout: pay,
             wagered: round.betCents,
             tone: pay > 0 ? 'win' : 'lose'
@@ -718,7 +724,11 @@
       function handleAct(act, el) {
         if (act === 'bet') {
           if (!placing()) return true;
-          slot.betIdx = ((slot.betIdx || 0) + 1) % denom().bets.length;
+          var bets = denom().bets;
+          var nextIdx = ((slot.betIdx || 0) + 1) % bets.length;
+          var guard = 0;
+          while (guard++ < bets.length && bets[nextIdx] * slot.denom > slot.machine) nextIdx = (nextIdx + 1) % bets.length;
+          if (bets[nextIdx] * slot.denom <= slot.machine) slot.betIdx = nextIdx;
           api.sndClick(); api.save(); render(); return true;
         }
         if (act === 'rapid') {

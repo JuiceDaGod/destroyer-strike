@@ -54,7 +54,7 @@
         for (var i = 0; i < 5; i++) {
           var c = slot.cards[i];
           stage += '<button type="button" class="vp-card" data-act="vp-hold" data-i="' + i + '">'
-            + F.cardHtml(c, slot.held[i] ? 'held' : '')
+            + F.cardHtml(c, 'lg' + (slot.held[i] ? ' held' : ''))
             + (slot.held[i] ? '<span class="held-banner">HELD</span>' : '')
             + '</button>';
         }
@@ -77,7 +77,7 @@
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, betCents(), slot.lastWin);
-        F.$('floorBody').className = 'floor-body navy vp-cab';
+        F.$('floorBody').className = 'floor-body navy vp-cab card-table';
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
         var st = F.$('floorStatus');
@@ -113,12 +113,12 @@
         slot.round = null;
         busy = false;
         var wagered = betCents();
-        var title = pay > 0 ? ((LABELS[hand] || 'WIN').toUpperCase() + '! +' + api.money(pay)) : 'NO WIN — HOUSE WINS';
+        var title = pay > 0 ? ((LABELS[hand] || 'WIN').toUpperCase() + ' — PAID ' + api.money(pay)) : 'NO WIN — HOUSE WINS';
         F.finishRound(api, slot, {
           payout: pay,
           wagered: wagered,
           title: title,
-          detail: (LABELS[hand] || 'No winning hand') + ' · ' + api.money(pay),
+          detail: (LABELS[hand] || 'No winning hand') + ' · ' + credits + ' credits × ' + api.money(slot.denom),
           note: (LABELS[hand] || 'No win') + ' ' + credits + ' cr'
         }, render);
         var st = F.$('floorStatus');
@@ -145,14 +145,16 @@
           if (act === 'vp-den') {
             if (slot.round) return true;
             slot.denom = DENOMS[(DENOMS.indexOf(slot.denom) + 1) % DENOMS.length];
+            slot.coins = M.clampStep(slot.coins, 5, slot.denom, slot.machine) || 1;
             api.save(); render(); return true;
           }
           if (act === 'vp-coin') {
             if (slot.round) return true;
-            slot.coins = slot.coins === 5 ? 1 : slot.coins + 1;
+            var next = slot.coins === 5 ? 1 : slot.coins + 1;
+            slot.coins = M.clampStep(next, 5, slot.denom, slot.machine) || 1;
             api.save(); render(); return true;
           }
-          if (act === 'vp-max') { if (!slot.round) { slot.coins = 5; deal(); } return true; }
+          if (act === 'vp-max') { if (!slot.round) { slot.coins = M.clampStep(5, 5, slot.denom, slot.machine) || 1; deal(); } return true; }
           if (act === 'help') {
             api.openSheet('<h2>VIDEO POKER</h2><p>Game King cabinet. Jacks or Better 9/6, Bonus Poker 8/5, and Deuces Wild. Denominations 25¢, $1, and $5. One to five coins. A royal flush at max bet pays 4,000 credits.</p>' + F.helpFoot(api));
             return true;

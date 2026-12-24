@@ -21,12 +21,13 @@
         var r = slot.round;
         var html = '<div class="floor-status" id="floorStatus"></div>';
         html += '<div class="rules-strip">Higher card wins 1:1 · Tie: Go to War or Surrender half · Tie bet 10:1 · Second tie pays 2× war</div>';
-        html += '<div class="hand-lab">DEALER</div><div class="hand-row">' + F.cardHtml(r && r.dealer, 'lg') + (r && r.warD ? F.cardHtml(r.warD, 'lg') : '') + '</div>';
-        html += '<div class="hand-lab">PLAYER</div><div class="hand-row">' + F.cardHtml(r && r.player, 'lg') + (r && r.warP ? F.cardHtml(r.warP, 'lg') : '') + '</div>';
-        html += '<div class="game-acts">'
-          + F.spotBtn('w-spot', 'ante', 'ANTE', slot.ante || 0, 'war-spot')
-          + F.spotBtn('w-spot', 'tie', 'TIE 10:1', slot.tieBet || 0, 'war-spot')
-          + '</div>';
+        var stage = '<div class="card-hands"><div class="card-hand"><div class="hand-lab">DEALER</div><div class="hand-row">' + F.cardHtml(r && r.dealer, 'lg') + (r && r.warD ? F.cardHtml(r.warD, 'lg') : '') + '</div></div>';
+        stage += '<div class="card-hand"><div class="hand-lab">PLAYER</div><div class="hand-row">' + F.cardHtml(r && r.player, 'lg') + (r && r.warP ? F.cardHtml(r.warP, 'lg') : '') + '</div></div></div>';
+        var panel = '<div class="side-row"><div class="game-acts">'
+          + F.spotBtn('w-spot', 'ante', 'ANTE · 1:1', slot.ante || 0, 'war-spot')
+          + F.spotBtn('w-spot', 'tie', 'TIE · 10:1', slot.tieBet || 0, 'war-spot')
+          + '</div><button type="button" class="side-info" data-act="w-side-info" aria-label="Side bets info">i</button></div>';
+        html += F.splitPlay(stage, panel);
         return html;
       }
       function actions() {
@@ -47,23 +48,23 @@
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, (slot.ante || 0) + (slot.tieBet || 0), slot.lastWin);
-        F.$('floorBody').className = 'floor-body';
+        F.$('floorBody').className = 'floor-body card-table';
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
         bindTable();
         var st = F.$('floorStatus');
         if (st) st.textContent = slot.round && slot.round.phase === 'war' ? 'WAR OR SURRENDER' : 'PLACE ANTE';
       }
-      function finish(payout, note) {
+      function finish(payout, note, extraWager) {
+        var wagered = (slot.round ? ((slot.round.ante || 0) + (slot.round.tie || 0) + (extraWager || 0)) : ((slot.ante || 0) + (slot.tieBet || 0)));
         slot.round = null;
         busy = false;
-        var wagered = (slot.ante || 0) + (slot.tieBet || 0);
-        var title = payout > wagered ? 'YOU WIN! +' + api.money(payout) : (payout === wagered && wagered ? 'PUSH — BET RETURNED' : (payout > 0 ? note : 'HOUSE WINS'));
+        var title = payout > wagered ? 'PAID ' + api.money(payout) : (payout === wagered && wagered ? 'PUSH — BET RETURNED' : (payout > 0 ? note + ' — PAID ' + api.money(payout) : 'HOUSE WINS'));
         F.finishRound(api, slot, {
           payout: payout,
           wagered: wagered,
           title: title,
-          detail: note + ' · ' + api.money(payout),
+          detail: note,
           note: note
         }, render);
         var st = F.$('floorStatus');
@@ -105,20 +106,24 @@
         r.warP = dealCard();
         r.warD = dealCard();
         var s = M.settleWar(r.player, r.dealer, { ante: r.ante, tie: r.tie, war: r.ante }, r.warP, r.warD);
-        finish(s.payout, s.lines.join(' · '));
+        finish(s.payout, s.lines.join(' · '), r.ante);
       }
       function surrender() {
         var r = slot.round;
         if (!r || r.phase !== 'war') return;
         var s = M.settleWar(r.player, r.dealer, { ante: r.ante, tie: r.tie, surrender: true }, { r: 1, s: 0 }, { r: 1, s: 1 });
-        finish(s.payout, 'Surrender');
+        finish(s.payout, 'Surrender · half ante returned');
       }
 
       function placeSpot(id, cents) {
         if (slot.round) return;
         cents = cents || slot.chip;
-        if (id === 'ante') slot.ante = (slot.ante || 0) + cents;
-        else slot.tieBet = (slot.tieBet || 0) + cents;
+        var table = (slot.ante || 0) + (slot.tieBet || 0);
+        var current = id === 'ante' ? (slot.ante || 0) : (slot.tieBet || 0);
+        var add = F.clampAdd(cents, slot.machine - table, F.SPOT_MAX, current, F.TABLE_MAX, table);
+        if (!add) return;
+        if (id === 'ante') slot.ante = (slot.ante || 0) + add;
+        else slot.tieBet = (slot.tieBet || 0) + add;
         F.sndChip(api); api.save(); render();
       }
       function removeSpot(id) {
@@ -157,6 +162,12 @@
           if (act === 'w-deal') { deal(); return true; }
           if (act === 'w-war') { goWar(); return true; }
           if (act === 'w-surr') { surrender(); return true; }
+          if (act === 'w-side-info') {
+            api.openSheet('<h2>SIDE BETS</h2>'
+              + '<h3>TIE · 10:1</h3><p>Wins when your card and the dealer card have the same rank. Pays 10:1, whether you then go to war or surrender.</p>'
+              + '<div class="acts"><button type="button" class="btn ghost" data-act="close">Close</button></div>');
+            return true;
+          }
           if (act === 'help') {
             api.openSheet('<h2>CASINO WAR</h2><p>One card each. Higher card wins even money. On a tie, Go to War by matching the ante: three cards burn, then one more card each. War win pays 1:1 on the war bet and pushes the original. A second tie pays a 2× bonus on the war bet. Surrender returns half the ante. Optional Tie bet pays 10:1.</p>' + F.helpFoot(api));
             return true;

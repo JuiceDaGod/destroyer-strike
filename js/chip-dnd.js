@@ -11,9 +11,12 @@
     return '$' + (cents / 100).toFixed(2);
   }
   function chipClass(cents) {
+    if (cents >= 100000) return 'c100000';
     if (cents >= 50000) return 'c50000';
     if (cents >= 10000) return 'c10000';
+    if (cents >= 5000) return 'c5000';
     if (cents >= 2500) return 'c2500';
+    if (cents >= 1000) return 'c1000';
     if (cents >= 500) return 'c500';
     return 'c100';
   }

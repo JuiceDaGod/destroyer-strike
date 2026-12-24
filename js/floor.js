@@ -1,6 +1,7 @@
 /* Shared table chrome, cards, chips, settlement, and hand pay for floor games. */
 (function () {
   var CHIPS = [100, 500, 2500, 10000, 50000];
+  var CRAPS_CHIPS = [100, 500, 1000, 2500, 5000, 10000, 50000, 100000];
 
   function $(id) { return document.getElementById(id); }
   function num(v) { return Number.isFinite(v) ? v : 0; }
@@ -46,9 +47,12 @@
     return '$' + (cents / 100).toFixed(2);
   }
   function chipClass(cents) {
+    if (cents >= 100000) return 'c100000';
     if (cents >= 50000) return 'c50000';
     if (cents >= 10000) return 'c10000';
+    if (cents >= 5000) return 'c5000';
     if (cents >= 2500) return 'c2500';
+    if (cents >= 1000) return 'c1000';
     if (cents >= 500) return 'c500';
     return 'c100';
   }
@@ -62,7 +66,7 @@
   }
 
   function cardHtml(c, extra) {
-    if (!c) return '<div class="pcard back" aria-hidden="true"><i class="pc-crest"></i></div>';
+    if (!c) return '<div class="pcard back' + (extra ? ' ' + extra : '') + '" aria-hidden="true"><i class="pc-crest"></i></div>';
     var M = window.CasinoMath;
     var red = M.isRed(c) ? ' red' : '';
     var rank = M.rankLabel(c);
@@ -100,12 +104,15 @@
     if (cents === 500) label = '$5';
     if (cents === 2500) label = '$25';
     if (cents === 10000) label = '$100';
+    if (cents === 1000) label = '$10';
+    if (cents === 5000) label = '$50';
     if (cents === 50000) label = '$500';
+    if (cents === 100000) label = '$1,000';
     return '<button type="button" class="chip c' + cents + (selected ? ' on' : '') + '" data-act="chip" data-cents="' + cents + '"><span>' + label + '</span></button>';
   }
 
-  function rackHtml(selected) {
-    return '<div class="chip-rack">' + CHIPS.map(function (c) { return chipHtml(c, c === selected); }).join('') + '</div>';
+  function rackHtml(selected, list) {
+    return '<div class="chip-rack">' + (list || CHIPS).map(function (c) { return chipHtml(c, c === selected); }).join('') + '</div>';
   }
 
   function paintMeters(api, slot, bet, win) {
@@ -225,9 +232,22 @@
       else if (payout > 0) title = 'YOU WIN! +' + api.money(payout);
       else title = 'HOUSE WINS';
     }
+    var net = payout - wagered;
+    var mathLine = '';
+    if (wagered > 0) {
+      mathLine = 'Total bet ' + api.money(wagered)
+        + ' · Total paid ' + api.money(payout)
+        + ' · Net ' + (net > 0 ? '+' : '') + api.money(net);
+    } else if (payout > 0) {
+      mathLine = 'Paid to credits ' + api.money(payout);
+    }
+    var detail = opts.detail || '';
+    if (mathLine && detail.indexOf('Total paid') === -1 && detail.indexOf('Paid to credits') === -1) {
+      detail = detail ? (detail + ' · ' + mathLine) : mathLine;
+    }
     announce(api, slot, {
       title: title,
-      detail: opts.detail || '',
+      detail: detail,
       payout: payout,
       wagered: wagered,
       tone: opts.tone
@@ -264,6 +284,14 @@
     return '';
   }
 
+  function clampAdd(requested, available, spotMax, currentSpot, tableMax, currentTable) {
+    var M = window.CasinoMath;
+    if (M && M.clampAdd) return M.clampAdd(requested, available, spotMax, currentSpot, tableMax, currentTable);
+    requested = Math.max(0, Math.round(requested || 0));
+    available = Math.max(0, Math.round(available || 0));
+    return Math.max(0, Math.min(requested, available));
+  }
+
   function freshBase(extra) {
     return Object.assign({ machine: 0, round: null, handpay: null, lastWin: 0, chip: 500 }, extra || {});
   }
@@ -271,13 +299,14 @@
     st = st || {};
     st.machine = num(st.machine);
     st.lastWin = num(st.lastWin);
-    st.chip = CHIPS.indexOf(st.chip) === -1 ? 500 : st.chip;
+    st.chip = CRAPS_CHIPS.indexOf(st.chip) === -1 ? 500 : st.chip;
     if (extra) extra(st);
     return st;
   }
 
   window.VEFloor = {
     CHIPS: CHIPS,
+    CRAPS_CHIPS: CRAPS_CHIPS,
     $: $,
     chrome: chrome,
     setActions: setActions,
@@ -302,6 +331,9 @@
     finishRound: finishRound,
     pace: pace,
     takeBet: takeBet,
+    clampAdd: clampAdd,
+    SPOT_MAX: 50000,
+    TABLE_MAX: 500000,
     freshBase: freshBase,
     normalizeBase: normalizeBase
   };

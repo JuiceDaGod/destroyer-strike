@@ -56,7 +56,8 @@
         if (!slot.round) return;
         var index = slot.round.index;
         var pay = 0;
-        SPOTS.forEach(function (s) { pay += M.bigSixPay(s.id, index, slot.bets[s.id] || 0); });
+        var locked = slot.lastBets || slot.bets;
+        SPOTS.forEach(function (s) { pay += M.bigSixPay(s.id, index, locked[s.id] || 0); });
         slot.lastLand = index;
         slot.round = null;
         busy = false;
@@ -73,7 +74,7 @@
         busy = true;
         slot.lastBets = Object.assign({}, slot.bets);
         var index = M.spinBigSix();
-        slot.round = { index: index };
+        slot.round = { index: index, wagered: wager };
         api.save(); render();
         var ticks = api.FAST ? 2 : 16;
         var i = 0;
@@ -81,8 +82,9 @@
         var tick = function () {
           if (i++ < ticks) { F.sndWheel(api); api.wait(Math.round(spinMs / ticks)).then(tick); return; }
           var pay = 0;
-          var wagered = total();
-          SPOTS.forEach(function (s) { pay += M.bigSixPay(s.id, index, slot.bets[s.id] || 0); });
+          var locked = slot.lastBets || slot.bets;
+          var wagered = slot.round && slot.round.wagered != null ? slot.round.wagered : total();
+          SPOTS.forEach(function (s) { pay += M.bigSixPay(s.id, index, locked[s.id] || 0); });
           slot.lastLand = index;
           slot.round = null;
           busy = false;
@@ -90,8 +92,8 @@
           F.finishRound(api, slot, {
             payout: pay,
             wagered: wagered,
-            title: pay > wagered ? land + ' — YOU WIN ' + api.money(pay) : (pay > 0 ? land + ' — ' + api.money(pay) : land + ' — HOUSE WINS'),
-            detail: 'Wheel stopped on ' + land + ' · paid ' + api.money(pay),
+            title: pay > wagered ? land + ' — PAID ' + api.money(pay) : (pay > 0 ? land + ' — ' + api.money(pay) : land + ' — HOUSE WINS'),
+            detail: 'Wheel stopped on ' + land,
             note: 'Big Six ' + M.BIG_SIX[index]
           }, render);
           var st = F.$('floorStatus');
@@ -104,7 +106,9 @@
       function placeSpot(id, cents) {
         if (slot.round) return;
         id = spotId(id);
-        slot.bets[id] = (slot.bets[id] || 0) + (cents || slot.chip);
+        var add = F.clampAdd(cents || slot.chip, slot.machine - total(), F.SPOT_MAX, slot.bets[id] || 0, F.TABLE_MAX, total());
+        if (!add) return;
+        slot.bets[id] = (slot.bets[id] || 0) + add;
         F.sndChip(api); api.save(); render();
       }
       function removeSpot(id) {
@@ -118,7 +122,9 @@
         var n = slot.bets[from] || 0;
         if (!n || from === to) return;
         slot.bets[from] = 0;
-        slot.bets[to] = (slot.bets[to] || 0) + n;
+        var fit = F.clampAdd(n, n, F.SPOT_MAX, slot.bets[to] || 0, F.TABLE_MAX, total());
+        slot.bets[to] = (slot.bets[to] || 0) + fit;
+        if (fit < n) slot.bets[from] = n - fit;
         F.sndChip(api); api.save(); render();
       }
       function bindTable() {
@@ -139,8 +145,16 @@
         handleAct: function (act, el) {
           if (act === 'chip') { slot.chip = +el.dataset.cents; render(); return true; }
           if (act === 'six-spot') { placeSpot(el.dataset.id, slot.chip); return true; }
-          if (act === 'six-clear') { slot.bets = {}; api.save(); render(); return true; }
-          if (act === 'six-rebet') { slot.bets = Object.assign({}, slot.lastBets || {}); api.save(); render(); return true; }
+          if (act === 'six-clear') { if (!slot.round) { slot.bets = {}; api.save(); render(); } return true; }
+          if (act === 'six-rebet') {
+            if (!slot.round) {
+              slot.bets = {};
+              var last = slot.lastBets || {};
+              SPOTS.forEach(function (s) { if (last[s.id]) placeSpot(s.id, last[s.id]); });
+              api.save(); render();
+            }
+            return true;
+          }
           if (act === 'six-spin') { spin(); return true; }
           if (act === 'help') {
             api.openSheet('<h2>BIG SIX</h2><p>Classic money wheel with 54 stops. Bet $1, $2, $5, $10, $20, Joker, or Vegas Star. Matching spots pay 1:1 through 20:1. Joker and Vegas Star pay 40:1. Drag chips onto a spot, move a stack, or drag it off the felt to pick it up.</p>' + F.helpFoot(api));

@@ -53,20 +53,16 @@
         html += calloutHtml();
         html += '<div class="cosmic-hero">';
         html += '<div>';
-        html += '<div class="plinko" id="ccPlinko">';
-        for (var r = 0; r < 5; r++) {
-          html += '<div class="plinko-row">';
-          var cols = r % 2 ? 6 : 5;
-          for (var c = 0; c < cols; c++) html += '<i class="peg"></i>';
-          html += '</div>';
-        }
-        html += '<i class="dropball" id="ccBall" hidden></i></div>';
         html += UI.verticalWheel({
           id: 'ccWheel',
           pockets: UI.EURO,
           spinning: phase === 'drop' || phase === 'land',
           win: slot.lastPocket != null && !slot.round ? slot.lastPocket : (slot.round && slot.round.pocket != null ? slot.round.pocket : ''),
-          hub: 'VE'
+          hub: '',
+          pegs: true,
+          rocket: true,
+          plinkoId: 'ccPlinko',
+          ballId: 'ccBall'
         });
         html += '</div>';
         html += '<div class="rocket-bay' + (phase === 'rocket' ? ' live' : '') + (slot.round && slot.round.crashed ? ' crash' : '') + '" id="ccRocketBay">';
@@ -112,7 +108,9 @@
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, slot.round ? slot.round.wagered : total(), slot.lastWin);
-        F.$('floorBody').className = 'floor-body cosmic';
+        F.$('floorBody').className = 'floor-body cosmic neon-roulette';
+        var cab = F.$('cabinet');
+        if (cab) cab.classList.add('neon-cab');
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
         UI.paintChips(F.$('floorBody'), slot.round ? (slot.lastBets || slot.bets) : slot.bets);
@@ -129,11 +127,38 @@
 
       function addBet(bet) {
         if (slot.round) return;
+        var spot = UI.amountForKey(slot.bets, UI.betKey(bet));
+        var add = F.clampAdd(bet.amount, slot.machine - total(), F.SPOT_MAX, spot, F.TABLE_MAX, total());
+        if (!add) return;
+        bet = Object.assign({}, bet, { amount: add });
         slot.undo = slot.undo || [];
         slot.undo.push(JSON.parse(JSON.stringify(slot.bets)));
         slot.bets.push(bet);
         F.sndChip(api);
         api.save(); render();
+      }
+      function clampLayout(list) {
+        var next = [];
+        var table = 0;
+        (list || []).forEach(function (b) {
+          var spot = UI.amountForKey(next, UI.betKey(b));
+          var add = F.clampAdd(b.amount, slot.machine - table, F.SPOT_MAX, spot, F.TABLE_MAX, table);
+          if (!add) return;
+          next.push(Object.assign({}, b, { amount: add }));
+          table += add;
+        });
+        return next;
+      }
+      function doubleLayout() {
+        var next = [];
+        var table = total();
+        (slot.bets || []).forEach(function (b) {
+          var spot = UI.amountForKey(slot.bets, UI.betKey(b));
+          var add = F.clampAdd(b.amount, slot.machine - table, F.SPOT_MAX, spot, F.TABLE_MAX, table);
+          next.push(Object.assign({}, b, { amount: b.amount + add }));
+          table += add;
+        });
+        return next;
       }
       function placeFelt(bet, cents) {
         if (slot.round || !bet) return;
@@ -291,31 +316,59 @@
         });
       }
 
+      function cosmicNote(pocket, opts, bets) {
+        var col = color(pocket).toUpperCase();
+        var bits = ['Winning pocket ' + pocket + ' ' + col];
+        if (opts.crashed) {
+          bits.push('Rocket crashed before lock · bonus lost · straight-ups pay 35:1');
+        } else if (opts.multNumber != null) {
+          var hit = pocketNumEq(opts.multNumber, pocket);
+          bits.push('Cosmic number ' + opts.multNumber + ' locked at ' + Math.floor(Number(opts.multiplier) || 0) + '× · ' + (hit ? 'HIT' : 'MISSED'));
+          if (hit) bits.push('Straight-up ' + pocket + ' pays ' + Math.floor(Number(opts.multiplier) || 0) + ':1 plus the stake');
+          else bits.push('Straight-ups pay standard 35:1 · splits and outside bets stay standard');
+        }
+        var straight = (bets || []).filter(function (b) { return b.type === 'straight' && pocketNumEq(b.n, pocket); })[0];
+        if (straight) bits.push('Straight ' + pocket + ' stake ' + api.money(straight.amount));
+        return bits.join(' · ');
+      }
+      function pocketNumEq(a, b) {
+        var na = a === '00' ? 37 : +a;
+        var nb = b === '00' ? 37 : +b;
+        return na === nb;
+      }
+
       function finishRound(pocket) {
         var opts = {
           crashed: !!slot.round.crashed,
           multiplier: slot.round.multiplier,
           multNumber: slot.round.multNumber
         };
-        var settled = M.settleCosmic(slot.lastBets || slot.bets, pocket, opts);
+        var bets = slot.lastBets || slot.bets;
+        var settled = M.settleCosmic(bets, pocket, opts);
         var wagered = slot.round.wagered || 0;
         slot.history = (slot.history || []).concat([pocket]).slice(-40);
         slot.lastPocket = pocket;
         slot.bets = [];
-        var note = 'Cosmic ' + pocket + (opts.crashed ? ' crash · straights 35:1' : (' ' + opts.multiplier + '× on ' + opts.multNumber));
+        var note = cosmicNote(pocket, opts, bets);
         slot.round = null;
         busy = false;
         var col = color(pocket).toUpperCase();
-        var title = settled.payout > wagered ? '#' + pocket + ' ' + col + ' — YOU WIN ' + api.money(settled.payout) : (opts.crashed ? 'CRASHED — STRAIGHT-UPS 35:1 · ' + api.money(settled.payout) : (settled.payout > 0 ? '#' + pocket + ' ' + col + ' — ' + api.money(settled.payout) : '#' + pocket + ' ' + col + ' — HOUSE WINS'));
+        var net = settled.payout - wagered;
+        var title = settled.payout > wagered
+          ? '#' + pocket + ' ' + col + ' — PAID ' + api.money(settled.payout)
+          : (settled.payout > 0
+            ? '#' + pocket + ' ' + col + ' — PAID ' + api.money(settled.payout)
+            : '#' + pocket + ' ' + col + ' — HOUSE WINS');
+        if (settled.payout > wagered) title += ' · NET +' + api.money(net);
         F.finishRound(api, slot, {
           payout: settled.payout,
           wagered: wagered,
           title: title,
-          detail: note + ' · paid ' + api.money(settled.payout),
+          detail: note,
           note: note
         }, render);
         var st = F.$('floorStatus');
-        if (st) st.textContent = pocket + ' ' + col + ' · ' + api.money(settled.payout);
+        if (st) st.textContent = pocket + ' ' + col + ' · paid ' + api.money(settled.payout);
       }
 
       function prepareCashOut() {
@@ -343,8 +396,8 @@
           if (act === 'cc-col') { if (!slot.round) addBet({ type: 'column', n: +el.dataset.n, amount: slot.chip }); return true; }
           if (act === 'cc-clear') { if (!slot.round) { slot.bets = []; slot.undo = []; api.save(); render(); } return true; }
           if (act === 'cc-undo') { if (!slot.round && slot.undo && slot.undo.length) slot.bets = slot.undo.pop(); api.save(); render(); return true; }
-          if (act === 'cc-double') { if (!slot.round) { slot.bets = (slot.bets || []).map(function (b) { return Object.assign({}, b, { amount: b.amount * 2 }); }); api.save(); render(); } return true; }
-          if (act === 'cc-repeat') { if (!slot.round) { slot.bets = JSON.parse(JSON.stringify(slot.lastBets || [])); api.save(); render(); } return true; }
+          if (act === 'cc-double') { if (!slot.round) { slot.bets = doubleLayout(); api.save(); render(); } return true; }
+          if (act === 'cc-repeat') { if (!slot.round) { slot.bets = clampLayout(slot.lastBets || []); api.save(); render(); } return true; }
           if (act === 'cc-launch') { launch(); return true; }
           if (act === 'cc-lock') { lockAt(currentMult()); return true; }
           if (act === 'cc-drop') { dropBall(); return true; }
@@ -361,7 +414,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { stopClimb(); if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { stopClimb(); if (window.VEChipDnd) VEChipDnd.clear(); var cab = F.$('cabinet'); if (cab) cab.classList.remove('neon-cab'); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

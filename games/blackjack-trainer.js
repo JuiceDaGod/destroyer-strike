@@ -162,11 +162,12 @@
       function body() {
         var stage = '<div class="floor-status" id="floorStatus">PRACTICE · NO MONEY</div>'
           + '<div class="rules-strip">6-deck · DAS · Late Surrender · ' + (stats.h17 ? 'Dealer hits soft 17' : 'Dealer stands soft 17') + '</div>'
-          + '<div class="hand-lab">' + dealerLabel() + '</div><div class="hand-row">' + dealerCardsHtml() + '</div>';
+          + '<div class="card-hands"><div class="card-hand"><div class="hand-lab">' + dealerLabel() + '</div><div class="hand-row">' + dealerCardsHtml() + '</div></div>';
         (hand ? hand.hands : []).forEach(function (h, i) {
-          stage += '<div class="hand-lab">' + handLabel(h, i) + '</div>'
-            + '<div class="hand-row">' + h.cards.map(function (c) { return F.cardHtml(c, 'lg'); }).join('') + '</div>';
+          stage += '<div class="card-hand"><div class="hand-lab">' + handLabel(h, i) + '</div>'
+            + '<div class="hand-row">' + h.cards.map(function (c) { return F.cardHtml(c, 'lg'); }).join('') + '</div></div>';
         });
+        stage += '</div>';
         var panel = '<div class="trainer-pills">' + FILTERS.map(function (f) {
           return '<button type="button" class="btn' + (stats.filter === f.id ? ' gold' : '') + '" data-act="tr-filter" data-id="' + f.id + '">' + f.label + '</button>';
         }).join('') + '</div>'
@@ -214,7 +215,7 @@
         if (!bodyEl) return;
         api.paintWallet();
         api.paintMute();
-        bodyEl.className = 'floor-body navy';
+        bodyEl.className = 'floor-body navy card-table';
         if (!hand) deal();
         else {
           bodyEl.innerHTML = body();
