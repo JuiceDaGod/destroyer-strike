@@ -43,6 +43,7 @@
           + '<button type="button" class="btn" data-act="k-clear">CLEAR</button>'
           + '<button type="button" class="btn" data-act="k-den">' + api.money(slot.denom) + '</button>'
           + '<button type="button" class="btn" data-act="k-mult">BET x' + slot.mult + '</button>'
+          + '<button type="button" class="btn" data-act="k-max">MAX BET</button>'
           + '<button type="button" class="btn gold" data-act="k-play">PLAY</button>'
           + '</div>';
       }
@@ -133,6 +134,13 @@
           if (act === 'k-clear') { if (!slot.round) { slot.picks = []; slot.shown = []; api.save(); render(); } return true; }
           if (act === 'k-den') { if (!slot.round) { slot.denom = DENOMS[(DENOMS.indexOf(slot.denom) + 1) % DENOMS.length]; slot.mult = M.clampStep(slot.mult, 10, slot.denom, slot.machine) || 1; api.save(); render(); } return true; }
           if (act === 'k-mult') { if (!slot.round) { slot.mult = M.clampStep(slot.mult === 10 ? 1 : slot.mult + 1, 10, slot.denom, slot.machine) || 1; api.save(); render(); } return true; }
+          if (act === 'k-max') {
+            if (!slot.round) {
+              slot.mult = M.clampStep(10, 10, slot.denom, slot.machine) || 1;
+              api.save(); render();
+            }
+            return true;
+          }
           if (act === 'k-play') { play(); return true; }
           if (act === 'help') {
             api.openSheet('<h2>KENO</h2><p>Classic 80-spot Vegas video keno. Pick 2 to 10 numbers. Twenty balls drop. The live paytable follows the selected spot count. Paytable 4 from common Strip video keno.</p>' + F.helpFoot(api));

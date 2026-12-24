@@ -426,6 +426,20 @@
     }
     return base;
   }
+  function evaluateDDB(cards) {
+    var base = evaluateJoB(cards);
+    if (base !== 'four') return base;
+    var c = vpCounts(cards);
+    var quad = 0, kicker = 0;
+    for (var r = 1; r <= 13; r++) {
+      if (c.ranks[r] === 4) quad = r;
+      else if (c.ranks[r] === 1) kicker = r;
+    }
+    var kickerLow = kicker === 1 || (kicker >= 2 && kicker <= 4);
+    if (quad === 1) return kicker >= 2 && kicker <= 4 ? 'fourAcesKicker' : 'fourAces';
+    if (quad >= 2 && quad <= 4) return kickerLow ? 'fourLowKicker' : 'fourLow';
+    return 'four';
+  }
   function evaluateDeuces(cards) {
     var wild = 0;
     var rest = [];
@@ -513,8 +527,10 @@
   var VP_PAY = {
     job: { royal: [250, 250, 250, 250, 4000], straightFlush: 50, four: 25, full: 9, flush: 6, straight: 4, three: 3, twoPair: 2, jacks: 1 },
     bonus: { royal: [250, 250, 250, 250, 4000], straightFlush: 50, fourAces: 80, fourLow: 40, four: 25, full: 8, flush: 5, straight: 4, three: 3, twoPair: 2, jacks: 1 },
-    deuces: { royal: [250, 250, 250, 250, 4000], fourDeuces: 200, wildRoyal: 25, five: 15, straightFlush: 9, four: 5, full: 3, flush: 2, straight: 2, three: 1 }
+    ddb: { royal: [250, 250, 250, 250, 4000], straightFlush: 50, fourAcesKicker: 400, fourLowKicker: 160, fourAces: 160, fourLow: 80, four: 50, full: 9, flush: 6, straight: 4, three: 3, twoPair: 1, jacks: 1 },
+    deuces: { royal: [250, 250, 250, 250, 4000], fourDeuces: 200, wildRoyal: 25, five: 15, straightFlush: 9, four: 4, full: 4, flush: 3, straight: 2, three: 1 }
   };
+  var VP_HANDS = [1, 3, 5, 10, 25, 50, 100];
   function videoPokerCredits(variant, hand, coins) {
     coins = Math.max(1, Math.min(5, coins | 0));
     var table = VP_PAY[variant] || VP_PAY.job;
@@ -526,7 +542,82 @@
   function evaluateVideoPoker(variant, cards) {
     if (variant === 'deuces') return evaluateDeuces(cards);
     if (variant === 'bonus') return evaluateBonus(cards);
+    if (variant === 'ddb') return evaluateDDB(cards);
     return evaluateJoB(cards);
+  }
+  function remainingDeck(dealt) {
+    var used = {};
+    (dealt || []).forEach(function (c) { used[c.r + ':' + c.s] = 1; });
+    var deck = [];
+    for (var s = 0; s < 4; s++) for (var r = 1; r <= 13; r++) if (!used[r + ':' + s]) deck.push(card(r, s));
+    return deck;
+  }
+  function shuffleCopy(deck, rng) {
+    rng = rng || Math.random;
+    var shoe = deck.slice();
+    for (var i = shoe.length - 1; i > 0; i--) {
+      var j = (rng() * (i + 1)) | 0;
+      var t = shoe[i]; shoe[i] = shoe[j]; shoe[j] = t;
+    }
+    return shoe;
+  }
+  function dealMultiHand(baseCards, held, nHands, rng) {
+    nHands = VP_HANDS.indexOf(nHands) === -1 ? 1 : nHands;
+    held = held || [0, 0, 0, 0, 0];
+    var remain = remainingDeck(baseCards);
+    var hands = [];
+    for (var h = 0; h < nHands; h++) {
+      var shoe = shuffleCopy(remain, rng);
+      var cards = [];
+      for (var i = 0; i < 5; i++) cards.push(held[i] ? { r: baseCards[i].r, s: baseCards[i].s } : shoe.pop());
+      hands.push(cards);
+    }
+    return hands;
+  }
+  function ultimateXTable(variant, nHands) {
+    var multi = (nHands | 0) >= 3;
+    var ten = (nHands | 0) >= 10;
+    if (variant === 'deuces') {
+      return {
+        royal: ten ? 4 : 2, fourDeuces: ten ? 4 : 2, wildRoyal: ten ? 4 : 2,
+        five: multi ? 3 : 2, straightFlush: multi ? 12 : 11, four: 7, full: 5, flush: 5, straight: 3, three: 2
+      };
+    }
+    if (variant === 'ddb') {
+      return {
+        royal: ten ? 4 : 2, straightFlush: ten ? 4 : 2, fourAcesKicker: ten ? 4 : 2, fourLowKicker: ten ? 4 : 2,
+        fourAces: ten ? 4 : 2, fourLow: ten ? 4 : 2, four: multi ? 3 : 2, full: 12, flush: 10, straight: 8, three: 4, twoPair: 3, jacks: 2
+      };
+    }
+    if (variant === 'bonus') {
+      return { royal: 3, straightFlush: 3, fourAces: 3, fourLow: 3, four: 3, full: 12, flush: 10, straight: 7, three: 4, twoPair: 3, jacks: 2 };
+    }
+    return {
+      royal: ten ? 7 : 2, straightFlush: ten ? 7 : 2, four: multi ? 3 : 2,
+      full: 12, flush: multi ? 11 : 10, straight: 7, three: 4, twoPair: 3, jacks: 2
+    };
+  }
+  function ultimateXMultiplier(variant, hand, nHands) {
+    if (!hand || hand === 'none') return 1;
+    var table = ultimateXTable(variant, nHands);
+    return table[hand] || 1;
+  }
+  function settleMultiHand(variant, hands, coins, denom, opts) {
+    opts = opts || {};
+    var labels = {};
+    var payout = 0;
+    var results = [];
+    var ux = opts.ultimateX || [];
+    hands.forEach(function (cards, i) {
+      var hand = evaluateVideoPoker(variant, cards);
+      var credits = videoPokerCredits(variant, hand, coins);
+      var mult = opts.uxOn ? (ux[i] || 1) : 1;
+      var win = credits * denom * mult;
+      payout += win;
+      if (hand && hand !== 'none') labels[hand] = (labels[hand] || 0) + 1;
+      results.push({ cards: cards, hand: hand, credits: credits, mult: mult, win: win, nextMult: opts.uxOn ? ultimateXMultiplier(variant, hand, hands.length) : 1 });
+    });
+    return { payout: payout, results: results, tally: labels };
   }
 
   var KENO_PAY = {
@@ -1181,8 +1272,10 @@
     baccaratValue: baccaratValue, bankerDraws: bankerDraws, dealBaccarat: dealBaccarat, settleBaccarat: settleBaccarat,
     rouletteColor: rouletteColor, roulettePocket: roulettePocket, roulettePays: roulettePays, settleRoulette: settleRoulette,
     rollDice: rollDice, crapsPoint: crapsPoint, placePay: placePay, oddsPay: oddsPay, resolveCraps: resolveCraps,
-    evaluateJoB: evaluateJoB, evaluateBonus: evaluateBonus, evaluateDeuces: evaluateDeuces,
-    evaluateVideoPoker: evaluateVideoPoker, videoPokerCredits: videoPokerCredits, VP_PAY: VP_PAY,
+    evaluateJoB: evaluateJoB, evaluateBonus: evaluateBonus, evaluateDeuces: evaluateDeuces, evaluateDDB: evaluateDDB,
+    evaluateVideoPoker: evaluateVideoPoker, videoPokerCredits: videoPokerCredits, VP_PAY: VP_PAY, VP_HANDS: VP_HANDS,
+    remainingDeck: remainingDeck, dealMultiHand: dealMultiHand, settleMultiHand: settleMultiHand,
+    ultimateXTable: ultimateXTable, ultimateXMultiplier: ultimateXMultiplier,
     KENO_PAY: KENO_PAY, kenoPay: kenoPay, drawKeno: drawKeno, kenoCatches: kenoCatches,
     bingoCard: bingoCard, drawBingo: drawBingo, bingoDaub: bingoDaub, bingoPatterns: bingoPatterns,
     bingoPay: bingoPay, bestBingo: bestBingo,

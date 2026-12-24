@@ -31,7 +31,14 @@ const GAMES = [
   { id: 'bingo', name: 'Bingo', primary: '[data-act="b-play"]', chipSel: '.bet-chip' },
   { id: 'big-six', name: 'Big Six Wheel', primary: '[data-act="six-spin"]', spot: '[data-act="six-spot"][data-id="1"]' },
   { id: 'casino-war', name: 'Casino War', primary: '[data-act="w-deal"]', spot: '[data-act="w-ante"]', after: warAfter },
-  { id: 'three-card-poker', name: 'Three Card Poker', primary: '[data-act="t-deal"]', spot: '[data-dnd-spot="ante"]', extra: '[data-dnd-spot="sixCard"]', after: threeAfter }
+  { id: 'three-card-poker', name: 'Three Card Poker', primary: '[data-act="t-deal"]', spot: '[data-dnd-spot="ante"]', extra: '[data-dnd-spot="sixCard"]', after: threeAfter },
+  { id: 'ultimate-texas-holdem', name: "Ultimate Texas Hold'em", primary: '[data-act="uth-deal"]', spot: '[data-dnd-spot="ante"]', extra: '[data-dnd-spot="trips"]', after: uthAfter },
+  { id: 'mississippi-stud', name: 'Mississippi Stud', primary: '[data-act="ms-deal"]', spot: '[data-dnd-spot="ante"]', extra: '[data-dnd-spot="bonus"]', after: msAfter },
+  { id: 'let-it-ride', name: 'Let It Ride', primary: '[data-act="lir-deal"]', spot: '[data-dnd-spot="unit"]', extra: '[data-dnd-spot="bonus"]', after: lirAfter },
+  { id: 'caribbean-stud', name: 'Caribbean Stud Poker', primary: '[data-act="cs-deal"]', spot: '[data-dnd-spot="ante"]', extra: '[data-dnd-spot="prog"]', after: csAfter },
+  { id: 'huff-n-mansion', name: "Huff N' Mansion", primary: '[data-act="slot-spin"]', chipSel: '.slot-sym', after: slotAfter },
+  { id: 'dragon-orb', name: 'Dragon Orb Hold & Spin', primary: '[data-act="slot-spin"]', chipSel: '.slot-sym', after: slotAfter },
+  { id: 'vegas-triple-7s', name: 'Vegas Triple 7s', primary: '[data-act="slot-spin"]', chipSel: '.slot-sym', after: slotAfter }
 ];
 
 let failed = 0;
@@ -305,15 +312,161 @@ async function doubleAfter(page) {
   if (bonus) await tap(page, '[data-act="ds-bonus-drop"]');
 }
 
+async function readVpHand(page) {
+  return page.$$eval('#vpBase [data-vp-slot]', function (slots) {
+    return slots.map(function (slot) {
+      const card = slot.querySelector('.pcard');
+      return {
+        face: card ? card.getAttribute('data-face') : '',
+        rank: card ? card.getAttribute('data-rank') : '',
+        suit: card ? card.getAttribute('data-suit') : '',
+        held: !!slot.querySelector('.vp-hold-btn.on')
+      };
+    });
+  });
+}
+
+async function playVideoPokerLoop(page, hands) {
+  if (hands && hands !== 1) {
+    for (let i = 0; i < 8; i++) {
+      const label = await page.$eval('[data-act="vp-hands"]', function (el) { return el.textContent; });
+      if (label.indexOf(String(hands) + ' HAND') === 0) break;
+      await tap(page, '[data-act="vp-hands"]');
+    }
+  }
+  const before = await page.$eval('#mCred', function (el) { return el.textContent; });
+  await tap(page, '[data-act="vp-deal"]');
+  await page.waitForSelector('#vpBase .pcard[data-face="up"]', { timeout: 8000 });
+  const dealt = await readVpHand(page);
+  if (dealt.length !== 5 || dealt.some(function (c) { return c.face !== 'up' || !c.rank; })) {
+    throw new Error('DEAL did not reveal 5 face-up cards: ' + JSON.stringify(dealt));
+  }
+  const drawLabel = await page.$eval('[data-act="vp-deal"]', function (el) { return el.textContent; });
+  if (!/DRAW/.test(drawLabel)) throw new Error('DEAL did not switch the button to DRAW');
+  await tap(page, '#vpBase [data-vp-slot="0"] .vp-card');
+  await tap(page, '#vpBase [data-vp-slot="1"] .vp-hold-btn');
+  const held = await readVpHand(page);
+  if (!held[0].held || !held[1].held) throw new Error('HOLD badges missing on the first two cards');
+  if (hands && hands > 1) {
+    const mirrored = await page.$$eval('#vpGrid .vp-hand', function (rows) {
+      return rows.map(function (row) {
+        return Array.prototype.map.call(row.querySelectorAll('.vp-mini'), function (c) {
+          return { face: c.getAttribute('data-face'), rank: c.getAttribute('data-rank'), suit: c.getAttribute('data-suit'), held: c.classList.contains('held') };
+        });
+      });
+    });
+    if (mirrored.length !== hands) throw new Error('Expected ' + hands + ' mirrored hands, got ' + mirrored.length);
+    mirrored.forEach(function (row, i) {
+      if (row.length !== 5 || row.some(function (c) { return c.face !== 'up'; })) {
+        throw new Error('Hand ' + (i + 1) + ' did not mirror face-up cards');
+      }
+      if (!row[0].held || !row[1].held) throw new Error('Held cards did not replicate on hand ' + (i + 1));
+    });
+  }
+  await tap(page, '[data-act="vp-deal"]');
+  await page.waitForSelector('[data-act="result-ok"]', { timeout: 8000 });
+  const drawn = await readVpHand(page);
+  if (drawn.length !== 5 || drawn.some(function (c) { return c.face !== 'up' || !c.rank; })) {
+    throw new Error('DRAW left cards unrevealed: ' + JSON.stringify(drawn));
+  }
+  if (drawn[0].rank !== dealt[0].rank || drawn[0].suit !== dealt[0].suit) throw new Error('Held card 1 changed');
+  if (drawn[1].rank !== dealt[1].rank || drawn[1].suit !== dealt[1].suit) throw new Error('Held card 2 changed');
+  for (let i = 2; i < 5; i++) {
+    if (drawn[i].rank === dealt[i].rank && drawn[i].suit === dealt[i].suit) {
+      throw new Error('Unheld card ' + (i + 1) + ' did not change after DRAW');
+    }
+  }
+  if (hands && hands > 1) {
+    const afterHands = await page.$$eval('#vpGrid .vp-hand', function (rows) {
+      return rows.map(function (row) {
+        return Array.prototype.map.call(row.querySelectorAll('.vp-mini'), function (c) {
+          return { face: c.getAttribute('data-face'), rank: c.getAttribute('data-rank'), suit: c.getAttribute('data-suit') };
+        });
+      });
+    });
+    afterHands.forEach(function (row, i) {
+      if (row.some(function (c) { return c.face !== 'up' || !c.rank; })) {
+        throw new Error('DRAW left hand ' + (i + 1) + ' unrevealed');
+      }
+      if (row[0].rank !== dealt[0].rank || row[0].suit !== dealt[0].suit) {
+        throw new Error('Held card missing on extra hand ' + (i + 1));
+      }
+    });
+  }
+  await tap(page, '[data-act="result-ok"]');
+  await page.waitForSelector('[data-act="result-ok"]', { hidden: true, timeout: 5000 }).catch(function () {});
+  const ready = await page.$eval('[data-act="vp-deal"]', function (el) { return el.textContent; });
+  if (!/DEAL/.test(ready)) throw new Error('Cabinet did not return to DEAL: ' + ready);
+  const after = await page.$eval('#mCred', function (el) { return el.textContent; });
+  return { before: before, after: after, dealt: dealt, drawn: drawn };
+}
+
 async function videoAfter(page) {
   await page.waitForSelector('[data-act="vp-deal"]', { timeout: 8000 });
   const label = await page.$eval('[data-act="vp-deal"]', function (el) { return el.textContent; });
-  if (/DRAW/.test(label)) await tap(page, '[data-act="vp-deal"]');
+  if (!/DRAW/.test(label)) await tap(page, '[data-act="vp-deal"]');
+  await page.waitForSelector('#vpBase .pcard[data-face="up"]', { timeout: 8000 });
+  await tap(page, '#vpBase [data-vp-slot="0"] .vp-card');
+  await tap(page, '#vpBase [data-vp-slot="1"] .vp-hold-btn');
+  await tap(page, '[data-act="vp-deal"]');
+  await page.waitForSelector('#vpBase .pcard[data-face="up"]', { timeout: 8000 });
+}
+
+async function auditVideoPoker(page, origin, vp) {
+  await page.setViewport({ width: vp.width, height: vp.height, deviceScaleFactor: 1, isMobile: vp.width < 800, hasTouch: true });
+  await boot(page, origin);
+  await openGame(page, 'video-poker');
+  const one = await playVideoPokerLoop(page, 1);
+  ok(vp.name + ' Video Poker 1-Play DEAL-HOLD-DRAW reveals cards', one.drawn.every(function (c) { return c.face === 'up'; }), JSON.stringify(one.drawn));
+  ok(vp.name + ' Video Poker 1-Play credits meter updates', one.after !== '' && one.before !== '', one.before + ' -> ' + one.after);
+  const five = await playVideoPokerLoop(page, 5);
+  ok(vp.name + ' Video Poker 5-Play DRAW reveals every hand', five.drawn.every(function (c) { return c.face === 'up'; }), JSON.stringify(five.drawn));
+  const twentyFive = await playVideoPokerLoop(page, 25);
+  ok(vp.name + ' Video Poker 25-Play DRAW reveals every hand', twentyFive.drawn.every(function (c) { return c.face === 'up'; }), JSON.stringify(twentyFive.drawn));
+  await goLobby(page);
 }
 
 async function threeAfter(page) {
   const play = await page.$('[data-act="t-play"]');
   if (play) await tap(page, '[data-act="t-play"]');
+}
+
+async function uthAfter(page) {
+  for (let i = 0; i < 8; i++) {
+    if (await page.$('[data-act="result-ok"]')) return;
+    if (await page.$('[data-act="uth-play"]')) { await tap(page, '[data-act="uth-play"]'); continue; }
+    if (await page.$('[data-act="uth-check"]')) { await tap(page, '[data-act="uth-check"]'); continue; }
+    await new Promise(function (r) { setTimeout(r, 60); });
+  }
+}
+
+async function msAfter(page) {
+  for (let i = 0; i < 8; i++) {
+    if (await page.$('[data-act="result-ok"]')) return;
+    if (await page.$('[data-act="ms-raise"]')) { await tap(page, '[data-act="ms-raise"]'); continue; }
+    await new Promise(function (r) { setTimeout(r, 60); });
+  }
+}
+
+async function lirAfter(page) {
+  for (let i = 0; i < 6; i++) {
+    if (await page.$('[data-act="result-ok"]')) return;
+    if (await page.$('[data-act="lir-ride"]')) { await tap(page, '[data-act="lir-ride"]'); continue; }
+    await new Promise(function (r) { setTimeout(r, 60); });
+  }
+}
+
+async function csAfter(page) {
+  if (await page.$('[data-act="cs-call"]')) await tap(page, '[data-act="cs-call"]');
+}
+
+async function slotAfter(page) {
+  for (let i = 0; i < 40; i++) {
+    if (await page.$('[data-act="result-ok"]')) return;
+    const spin = await page.$('[data-act="slot-spin"]');
+    if (spin) await tap(page, '[data-act="slot-spin"]');
+    await new Promise(function (r) { setTimeout(r, 40); });
+  }
 }
 
 async function placeBet(page, game) {
@@ -352,9 +505,11 @@ async function auditScreen(page, origin, vp, game) {
 
   if (game.id === 'lobby') {
     const tiles = await page.$$eval('#floor .tile.live', function (nodes) { return nodes.length; });
-    ok(vp.name + ' Lobby has live tiles', tiles >= 17, 'tiles=' + tiles);
+    ok(vp.name + ' Lobby has live tiles', tiles >= 24, 'tiles=' + tiles);
+    const slotsHead = await page.$$eval('.lobby-sec', function (nodes) { return nodes.map(function (n) { return n.textContent; }); });
+    ok(vp.name + ' Lobby has a SLOTS section', slotsHead.indexOf('SLOTS') !== -1, slotsHead.join(','));
     const updateBtn = await page.$eval('[data-act="update-app"]', function (el) { return (el.textContent || '').trim(); }).catch(function () { return ''; });
-    ok(vp.name + ' Lobby has Update App v1.1.2', /Update App/.test(updateBtn) && /v1\.1\.2/.test(updateBtn), updateBtn);
+    ok(vp.name + ' Lobby has Update App v1.2.0', /Update App/.test(updateBtn) && /v1\.2\.0/.test(updateBtn), updateBtn);
   } else {
     await placeBet(page, game);
     if (game.chip !== false) {
@@ -385,13 +540,38 @@ async function auditScreen(page, origin, vp, game) {
       finish = await page.evaluate(function () {
         const st = document.getElementById('floorStatus') || document.getElementById('status');
         const status = st ? st.textContent : '';
-        const launch = document.querySelector('[data-act="cc-launch"], [data-act="r-spin"], [data-act="ds-drop"], [data-act="bj-deal"]:not([disabled]), [data-act="bac-deal"], [data-act="c-roll"], [data-act="cl-roll"], [data-act="vp-deal"], [data-act="k-play"], [data-act="b-play"], [data-act="six-spin"], [data-act="w-deal"], [data-act="t-deal"], [data-act="tr-next"], #play');
+        const launch = document.querySelector('[data-act="cc-launch"], [data-act="r-spin"], [data-act="ds-drop"], [data-act="bj-deal"]:not([disabled]), [data-act="bac-deal"], [data-act="c-roll"], [data-act="cl-roll"], [data-act="vp-deal"], [data-act="k-play"], [data-act="b-play"], [data-act="six-spin"], [data-act="w-deal"], [data-act="t-deal"], [data-act="uth-deal"], [data-act="ms-deal"], [data-act="lir-deal"], [data-act="cs-deal"], [data-act="slot-spin"], [data-act="tr-next"], #play');
         return { status: status, ready: !!launch };
       });
       if (finish.ready) break;
       await new Promise(function (r) { setTimeout(r, 100); });
     }
     ok(vp.name + ' ' + game.name + ' round finished and table is playable again', finish.ready, JSON.stringify(finish));
+    const gfx = await page.evaluate(function (id) {
+      function visible(el) {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const st = getComputedStyle(el);
+        return r.width > 8 && r.height > 8 && st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) > 0.2;
+      }
+      if (id === 'big-six') {
+        const svg = document.querySelector('#sixwheel .six-svg');
+        const wedges = svg ? svg.querySelectorAll('path').length : 0;
+        return { ok: visible(svg) && wedges >= 54, detail: 'wedges=' + wedges };
+      }
+      if (id === 'roulette' || id === 'cosmic-crash' || id === 'double-spin-roulette') {
+        const svg = document.querySelector('.wheel-svg');
+        const paths = svg ? svg.querySelectorAll('path, circle').length : 0;
+        return { ok: visible(svg) && paths >= 8, detail: 'wheelParts=' + paths };
+      }
+      if (id === 'huff-n-mansion' || id === 'dragon-orb' || id === 'vegas-triple-7s') {
+        const syms = document.querySelectorAll('.slot-sym');
+        const shown = Array.prototype.filter.call(syms, visible).length;
+        return { ok: shown >= 3, detail: 'symbols=' + shown };
+      }
+      return { ok: true, detail: '' };
+    }, game.id);
+    ok(vp.name + ' ' + game.name + ' rendered graphics are visible', gfx.ok, gfx.detail);
     if (game.id !== 'lobby') await goLobby(page);
   }
 
@@ -581,6 +761,12 @@ async function main() {
       } catch (err) {
         failed++;
         console.error('FAIL', vp.name, 'betting', err && err.stack ? err.stack : err);
+      }
+      try {
+        await auditVideoPoker(page, origin, vp);
+      } catch (err) {
+        failed++;
+        console.error('FAIL', vp.name, 'video-poker-e2e', err && err.stack ? err.stack : err);
       }
     }
   } finally {

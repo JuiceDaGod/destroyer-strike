@@ -8,6 +8,7 @@
     note: 'Ante / Play · Pair Plus',
     available: true,
     order: 32,
+    section: 'poker',
     fresh: function () { return F.freshBase({ ante: 0, pairPlus: 0, sixCard: 0 }); },
     normalize: function (st) { return F.normalizeBase(st); },
     mount: function (api) {

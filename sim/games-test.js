@@ -1,6 +1,8 @@
 /* Core rules and payouts for the Vegas Experience floor games.
    node sim/games-test.js */
 const M = require('../games/casino-math.js');
+const PT = require('../games/poker-tables-math.js');
+const S = require('../games/slot-math.js');
 require('../games/floor-bets.js');
 const D = require('../games/destroyer-math.js');
 
@@ -594,6 +596,144 @@ eq('odds clamp stops at the 3x max', M.clampAdd(5000, 50000, M.passOddsMax(4, 10
 eq('video poker coins clamp to affordable max', M.clampStep(5, 5, 500, 1200), 2);
 eq('keno multiplier clamps to affordable max', M.clampStep(10, 10, 1000, 3500), 3);
 eq('bingo cards clamp to affordable max', M.clampStep(4, 4, 1000, 2500), 2);
+
+/* Multi-hand video poker paytables and independent decks */
+eq('JoB 9/6 straight 4', M.videoPokerCredits('job', 'straight', 1), 4);
+eq('JoB 9/6 jacks 1', M.videoPokerCredits('job', 'jacks', 1), 1);
+eq('Bonus 8/5 four aces 80', M.videoPokerCredits('bonus', 'fourAces', 1), 80);
+eq('Bonus 8/5 four 2-4 40', M.videoPokerCredits('bonus', 'fourLow', 1), 40);
+eq('DDB four aces + 3 kicker', M.evaluateDDB([C(1), C(1, 1), C(1, 2), C(1, 3), C(3)]), 'fourAcesKicker');
+eq('DDB four aces + 3 pays 400', M.videoPokerCredits('ddb', 'fourAcesKicker', 1), 400);
+eq('DDB four 2s + ace kicker', M.evaluateDDB([C(2), C(2, 1), C(2, 2), C(2, 3), C(1)]), 'fourLowKicker');
+eq('DDB four 2s + ace pays 160', M.videoPokerCredits('ddb', 'fourLowKicker', 1), 160);
+eq('DDB four aces no kicker 160', M.videoPokerCredits('ddb', 'fourAces', 1), 160);
+eq('DDB four 2-4 80', M.videoPokerCredits('ddb', 'fourLow', 1), 80);
+eq('DDB four 5-K 50', M.videoPokerCredits('ddb', 'four', 1), 50);
+eq('DDB two pair 1', M.videoPokerCredits('ddb', 'twoPair', 1), 1);
+eq('Deuces NSUD four of a kind 4', M.videoPokerCredits('deuces', 'four', 1), 4);
+eq('Deuces NSUD full house 4', M.videoPokerCredits('deuces', 'full', 1), 4);
+eq('Deuces NSUD flush 3', M.videoPokerCredits('deuces', 'flush', 1), 3);
+eq('Deuces NSUD straight 2', M.videoPokerCredits('deuces', 'straight', 1), 2);
+eq('Deuces NSUD trips 1', M.videoPokerCredits('deuces', 'three', 1), 1);
+eq('Deuces natural royal 250 at 1 coin', M.videoPokerCredits('deuces', 'royal', 1), 250);
+ok('remaining deck is 47 cards', M.remainingDeck([C(1), C(2, 1), C(3, 2), C(4, 3), C(5)]).length === 47);
+ok('multi-hand keeps held cards and draws independently', (function () {
+  var base = [C(11), C(11, 1), C(3, 2), C(7), C(9, 1)];
+  var held = [1, 1, 0, 0, 0];
+  var n = 0;
+  var hands = M.dealMultiHand(base, held, 5, function () { n += 1; return ((n * 17) % 97) / 97; });
+  if (hands.length !== 5) return false;
+  var seen = {};
+  for (var i = 0; i < hands.length; i++) {
+    if (hands[i][0].r !== 11 || hands[i][1].r !== 11) return false;
+    var key = hands[i].map(function (c) { return c.r + ':' + c.s; }).join(',');
+    seen[key] = 1;
+    var used = {};
+    base.forEach(function (c) { used[c.r + ':' + c.s] = 1; });
+    for (var k = 2; k < 5; k++) if (used[hands[i][k].r + ':' + hands[i][k].s]) return false;
+  }
+  return Object.keys(seen).length >= 2;
+})());
+ok('100-play deal returns 100 hands', M.dealMultiHand([C(1), C(2), C(3), C(4), C(5)], [0, 0, 0, 0, 0], 100).length === 100);
+eq('Ultimate X JoB full house is 12x', M.ultimateXMultiplier('job', 'full', 1), 12);
+eq('Ultimate X 10-play JoB royal is 7x', M.ultimateXMultiplier('job', 'royal', 10), 7);
+(function () {
+  var hands = [
+    [C(11), C(11, 1), C(3), C(7, 1), C(9, 2)],
+    [C(4), C(5, 1), C(6, 2), C(8), C(10, 1)]
+  ];
+  var settled = M.settleMultiHand('job', hands, 5, 25, { uxOn: false });
+  eq('multi-hand jacks pays 5 credits × 25¢', settled.payout, 5 * 25);
+  eq('multi-hand accounting', account(10000, 250, settled.payout), 10000 - 250 + settled.payout);
+})();
+
+/* Pit poker paytables */
+eq('UTH blind royal 500', PT.uthBlindPay('royal'), 500);
+eq('UTH blind flush 3:2', PT.uthBlindPay('flush'), 1.5);
+eq('UTH trips royal 50', PT.uthTripsPay('royal'), 50);
+eq('UTH trips three 3', PT.uthTripsPay('three'), 3);
+ok('UTH dealer pair qualifies', PT.dealerPairOrBetter(PT.evalFive([C(9), C(9, 1), C(2), C(5, 1), C(7, 2)])));
+ok('UTH ace-high does not qualify', !PT.dealerPairOrBetter(PT.evalFive([C(1), C(9, 1), C(2), C(5, 1), C(7, 2)])));
+(function () {
+  var player = [C(1, 1), C(13, 1)];
+  var dealer = [C(9, 0), C(9, 2)];
+  var board = [C(12, 1), C(11, 1), C(10, 1), C(2, 0), C(3, 2)];
+  var win = PT.settleUTH(player, dealer, board, { ante: 1000, blind: 1000, trips: 0, play: 2000 }, 0);
+  ok('UTH player broadway beats dealer', win.cmp > 0);
+  eq('UTH royal blind 500:1 plus ante play', win.payout, 1000 * 2 + 1000 + 1000 * 500 + 2000 * 2);
+  eq('UTH accounting', account(600000, 4000, win.payout), 600000 - 4000 + win.payout);
+})();
+eq('Mississippi jacks pay 1', PT.msPayOdds(PT.evalFive([C(11), C(11, 1), C(3), C(7, 1), C(9, 2)])), 1);
+eq('Mississippi tens push', PT.msPayOdds(PT.evalFive([C(10), C(10, 1), C(3), C(7, 1), C(9, 2)])), 0);
+eq('Mississippi royal 500', PT.msPayOdds(PT.evalFive([C(1), C(13), C(12), C(11), C(10)])), 500);
+eq('Mississippi 3-card mini royal 50', PT.threeCardBonusPay([C(1, 1), C(13, 1), C(12, 1)], PT.THREE_BONUS_MS), 50);
+(function () {
+  var s = PT.settleMississippi([C(11), C(12, 1)], [C(11, 2), C(11, 3), C(4)], { ante: 1000, third: 1000, fourth: 2000, fifth: 3000, bonus: 0 });
+  eq('Mississippi trips pays 3:1 on all bets', s.payout, 7000 + 7000 * 3);
+  eq('Mississippi accounting', account(20000, 7000, s.payout), 20000 - 7000 + s.payout);
+})();
+eq('Let It Ride tens pay 1', PT.lirPayOdds(PT.evalFive([C(10), C(10, 1), C(3), C(7, 1), C(9, 2)])), 1);
+eq('Let It Ride royal 1000', PT.lirPayOdds(PT.evalFive([C(1), C(13), C(12), C(11), C(10)])), 1000);
+(function () {
+  var s = PT.settleLetItRide([C(1), C(13), C(12)], [C(11), C(10)], { one: 1000, two: 1000, three: 1000, bonus: 0 });
+  eq('Let It Ride royal pays 1000:1 on each live spot', s.payout, 3 * (1000 + 1000 * 1000));
+  eq('Let It Ride accounting', account(20000, 3000, s.payout), 20000 - 3000 + s.payout);
+})();
+ok('Caribbean Ace-King qualifies', PT.caribbeanQualifies([C(1), C(13, 1), C(4), C(7, 1), C(9, 2)]));
+ok('Caribbean queen-high does not', !PT.caribbeanQualifies([C(12), C(9, 1), C(4), C(7, 1), C(2, 2)]));
+eq('Caribbean call royal 100', PT.CS_CALL.royal, 100);
+(function () {
+  var s = PT.settleCaribbean([C(1), C(13), C(12), C(11), C(10)], [C(9), C(9, 1), C(2), C(4, 1), C(7, 2)], { ante: 1000, call: 2000, prog: 0 });
+  eq('Caribbean royal call pays 100:1 plus ante', s.payout, 2000 + 2000 + 2000 * 100);
+  eq('Caribbean accounting', account(20000, 3000, s.payout), 20000 - 3000 + s.payout);
+})();
+
+/* Slots */
+ok('Huff 243-ways pays a 3-of-a-kind from the left', (function () {
+  var grid = [['pig', 'pig', 'pig', 'tool', 'plan'], ['tool', 'plan', 'straw', 'stick', 'brick'], ['plan', 'straw', 'stick', 'brick', 'tool']];
+  return S.waysPay(grid, S.HUFF_PAY).credits > 0;
+})());
+ok('Huff 6 hats trigger bonus frames', (function () {
+  var grid = [['hat', 'hat', 'hat', 'tool', 'plan'], ['hat', 'hat', 'hat', 'stick', 'brick'], ['plan', 'straw', 'stick', 'brick', 'tool']];
+  var spin = S.huffSpin(25, function () { return 0.1; }, grid);
+  var bonus = S.startHuffBonus(grid);
+  return spin.bonus && bonus.frames[0][0] === 1 && bonus.spins === 6;
+})());
+ok('Huff hat upgrades straw to stick to brick', (function () {
+  var state = { frames: [[1, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], spins: 3, credits: 0 };
+  S.huffFreeSpin(state, function () { return 0.1; }, [['hat', 'tool', 'plan', 'straw', 'stick'], ['plan', 'tool', 'plan', 'straw', 'stick'], ['plan', 'tool', 'plan', 'straw', 'stick']]);
+  return state.frames[0][0] === 2;
+})());
+ok('Dragon 6 orbs start hold and spin', (function () {
+  var grid = [];
+  for (var r = 0; r < 3; r++) {
+    grid[r] = [];
+    for (var c = 0; c < 5; c++) grid[r][c] = (r === 0 || (r === 1 && c < 3)) ? { kind: 'cash', credits: 2 } : { kind: 'blank' };
+  }
+  var spin = S.dragonSpin(function () { return 0.2; }, grid);
+  var hold = S.startHoldSpin(grid);
+  return spin.hold && hold.filled === 8 && hold.respins === 3;
+})());
+ok('Dragon new orb resets respins to 3', (function () {
+  var locked = [];
+  for (var r = 0; r < 3; r++) { locked[r] = []; for (var c = 0; c < 5; c++) locked[r][c] = (r === 0) ? { kind: 'cash', credits: 1 } : null; }
+  var state = { locked: locked, respins: 1, filled: 5 };
+  var forced = [];
+  for (var rr = 0; rr < 3; rr++) { forced[rr] = []; for (var cc = 0; cc < 5; cc++) forced[rr][cc] = { kind: 'blank' }; }
+  forced[2][4] = { kind: 'MINI', credits: 10 };
+  var out = S.holdRespin(state, function () { return 0.9; }, forced);
+  return out.landed === 1 && state.respins === 3;
+})());
+ok('Dragon fill 15 awards grand', (function () {
+  var locked = [];
+  for (var r = 0; r < 3; r++) { locked[r] = []; for (var c = 0; c < 5; c++) locked[r][c] = { kind: 'cash', credits: 1 }; }
+  var state = { locked: locked, respins: 1, filled: 15 };
+  return S.holdPayout(state, 25) === (15 + 500) * 25;
+})());
+eq('Triple 7s three sevens pay 50', S.t7Pay(['seven', 'seven', 'seven']), 50);
+eq('Triple 7s one cherry pays 1', S.t7Pay(['cherry', 'blank', 'bar']), 1);
+ok('Triple 7s wheel on reel 3', S.t7Spin(function () { return 0.1; }, ['bar', 'bar', 'wheel']).wheel);
+ok('Triple 7s double wild multiplies', S.t7Pay(['wild2', 'seven', 'seven']) === 100);
 
 if (failed) {
   console.error(failed + ' failed');

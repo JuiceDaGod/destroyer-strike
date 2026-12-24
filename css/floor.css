@@ -190,10 +190,44 @@ body.chip-dragging .floor-body{touch-action:none}
 .vp-pay{width:100%;border-collapse:collapse;font-size:10px;color:#ffe7a0}
 .vp-pay td,.vp-pay th{padding:1px 3px;text-align:right}
 .vp-pay td:first-child,.vp-pay th:first-child{text-align:left}
-.vp-pay tr.hit{background:rgba(255,220,80,.25);color:#fff}
-.held-banner{display:block;margin-top:2px;background:#c01018;color:#fff;font-size:9px;font-weight:900;letter-spacing:.12em;text-align:center;border-radius:4px}
+.vp-pay tr.hit{background:rgba(255,220,80,.38);color:#fff;box-shadow:inset 0 0 0 1px #ffe7a0}
+.held-banner{display:block;margin-top:2px;background:linear-gradient(#ffe7a0,#c8962a);color:#1a1004;font-size:9px;font-weight:900;letter-spacing:.12em;text-align:center;border-radius:4px}
 .vp-card{position:relative;width:62px;background:transparent;border:0;padding:0;color:inherit}
 .vp-card .pcard{width:62px;height:88px}
+.vp-base{display:flex;justify-content:center;gap:6px;flex-wrap:nowrap;padding:4px 0 2px}
+.vp-slot{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.vp-hold-btn{min-width:52px;min-height:28px;border-radius:6px;border:1px solid #e0b44a;background:#102050;color:#ffe7a0;font-size:10px;font-weight:900;letter-spacing:.08em}
+.vp-hold-btn.on{background:linear-gradient(#ffe7a0,#c8962a);color:#1a1004;box-shadow:0 0 10px rgba(255,220,120,.7)}
+.vp-multi{display:grid;gap:4px;flex:none;min-height:120px;max-height:220px;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:2px;transform:scale(var(--vp-zoom,1));transform-origin:top center}
+.vp-base,.vp-pay,.vp-tally,.vp-select{flex:none}
+.vp-multi.compact{grid-template-columns:1fr;max-height:210px}
+.vp-multi.dense{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));max-height:240px}
+.vp-hand{border:1px solid rgba(224,180,74,.35);border-radius:8px;padding:3px;background:rgba(0,0,0,.28)}
+.vp-hand.win{border-color:#ffe7a0;box-shadow:0 0 10px rgba(255,220,120,.45);background:rgba(224,180,74,.16)}
+.vp-hand span,.vp-hand em{display:block;font-size:9px;font-weight:800;letter-spacing:.04em;color:#ffe7a0;text-align:center}
+.vp-hand em{color:#fff;font-style:normal}
+.vp-mini-row{display:flex;justify-content:center;gap:2px}
+.vp-mini{display:grid;place-items:center;min-width:28px;height:36px;padding:0 2px;border-radius:4px;background:#fffef8;color:#1a1208;font:800 11px/1 ui-sans-serif,system-ui,sans-serif;box-shadow:0 1px 0 #3a2a18}
+.vp-mini.red{color:#b01018}
+.vp-mini.held{outline:2px solid #ffe7a0;box-shadow:0 0 6px #ffd36a}
+.vp-mini.back{background:repeating-linear-gradient(135deg,#8a1824,#8a1824 4px,#4a0c14 4px,#4a0c14 8px)}
+.vp-tally{text-align:center;font-size:11px;font-weight:800;color:#fff;padding:4px;border-radius:8px;background:rgba(0,0,0,.35)}
+.vp-select{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lobby-sec{grid-column:1/-1;margin:6px 2px 0;font-size:11px;letter-spacing:.16em;font-weight:900;color:#ffe7a0;text-align:left}
+.slot-cab{background:radial-gradient(120% 80% at 50% 0%,#3a1848,#120814 62%)!important}
+.slot-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.slot-cell{min-height:42px;border-radius:8px;display:grid;place-items:center;font-size:10px;font-weight:900;letter-spacing:.04em;background:#1a1020;color:#ffe7a0;border:1px solid rgba(224,180,74,.35)}
+.slot-cell.s-wolf,.slot-cell.o-MAJOR,.slot-cell.lock{background:#6a1020;color:#fff}
+.slot-cell.s-hat,.slot-cell.o-cash,.slot-cell.o-MINI,.slot-cell.o-MINOR{background:#8a6410;color:#1a1004}
+.slot-cell.s-saw,.slot-cell.o-gong{background:#1a4a78;color:#fff}
+.jp-row,.jp-meter{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:10px;font-weight:800;color:#ffe7a0}
+.frame-row{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.frame{min-height:16px;border-radius:4px;background:#2a2010;color:#ffe7a0;font-size:8px;font-style:normal;display:grid;place-items:center}
+.frame.lv1{background:#c8b070;color:#1a1004}
+.frame.lv2{background:#c8962a;color:#1a1004}
+.frame.lv3{background:#b01018;color:#fff}
+.stepper{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-height:120px}
+.reel{display:grid;place-items:center;border-radius:12px;border:3px solid #e0b44a;background:linear-gradient(#fffef8,#e8dcc0);color:#1a1208;font-weight:900;font-size:16px;box-shadow:inset 0 8px 12px rgba(0,0,0,.15)}
 .card-table .hand-row{min-height:108px}
 .card-hands{display:flex;flex-direction:column;gap:6px}
 .card-hand{min-width:0}
@@ -206,8 +240,21 @@ body.chip-dragging .floor-body{touch-action:none}
 .bingo-card span{min-height:22px;display:grid;place-items:center;font-size:10px;font-weight:800;background:#143058;border-radius:4px}
 .bingo-card span.daub{background:#e0b44a;color:#1a1004;box-shadow:0 0 6px #ffe7a0}
 .bingo-wrap{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.sixwheel{width:min(100%,240px);aspect-ratio:1;margin:0 auto;border-radius:50%;border:8px solid #e0b44a;position:relative;background:#1a0c10;overflow:hidden;box-shadow:0 0 18px rgba(224,180,74,.4)}
-.sixwheel .peg{position:absolute;left:50%;top:50%;width:2px;height:46%;margin-left:-1px;background:#ffe7a0;transform-origin:50% 0}
+.six-scene{position:relative;width:min(100%,260px);margin:4px auto 0;padding-top:14px}
+.six-flapper{position:absolute;left:50%;top:0;z-index:3;width:0;height:0;margin-left:-9px;border-left:9px solid transparent;border-right:9px solid transparent;border-top:18px solid #ffe7a0;filter:drop-shadow(0 0 4px #ffd36a)}
+.sixwheel{width:100%;aspect-ratio:1;margin:0 auto;border-radius:50%;border:8px solid #e0b44a;position:relative;background:#3a2410;overflow:hidden;box-shadow:0 0 18px rgba(224,180,74,.55);transition:transform 2.1s cubic-bezier(.12,.72,.16,1)}
+.six-svg{width:100%;height:100%;display:block}
+.six-spots .bet-spot{min-height:52px}
+.community-row{flex-wrap:nowrap;gap:3px}
+.community-row .pcard.lg{width:58px;height:82px}
+.community-row .pcard.lg .pc-pip{font-size:26px}
+.community-row .pcard.lg .pc-corner b{font-size:12px}
+.slot-sym{width:78%;height:78%;display:block}
+.slot-cell{min-height:52px;background:linear-gradient(#2a1830,#120814);border:2px solid #e0b44a;box-shadow:inset 0 0 10px rgba(255,220,120,.12)}
+.slot-ctrl{display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:5px}
+.slot-ctrl .btn{min-height:44px;font-size:12px}
+.slot-ctrl .slot-spin{font-size:16px;letter-spacing:.08em}
+.reel .slot-sym{width:70%;height:70%}
 .caller{display:flex;gap:4px;overflow:auto;min-height:28px;-webkit-overflow-scrolling:touch}
 .easy-tip{font-size:11px;color:#d7f3ff;text-align:center}
 .split-play{display:flex;flex-direction:column;gap:6px}
@@ -317,7 +364,7 @@ body.chip-dragging .floor-body{touch-action:none}
 [data-act$="-deal"],[data-act$="-spin"],[data-act$="-play"],[data-act="cc-launch"],[data-act="ds-drop"],[data-act="six-spin"]{background:linear-gradient(180deg,#4ad06a,#1a8a38 55%,#0e5a28);color:#fff;box-shadow:0 3px 0 #083818,0 0 12px rgba(60,200,90,.45),inset 0 1px 0 rgba(255,255,255,.35)}
 [data-act$="-clear"],[data-act$="-undo"]{background:linear-gradient(180deg,#5a5a62,#2a2a30);color:#f0f0f4;box-shadow:0 3px 0 #121216,inset 0 1px 0 rgba(255,255,255,.2)}
 [data-act="cc-lock"]{background:linear-gradient(180deg,#ffe7a0,#e0a020 50%,#8a6410);color:#1a1004;box-shadow:0 3px 0 #4a3008,0 0 14px rgba(255,210,80,.7)}
-@media(max-width:360px){.pcard{width:64px;height:90px}.pcard.lg{width:70px;height:98px}.pcard .pc-pip{font-size:28px}.pcard.lg .pc-pip{font-size:32px}.chip{width:38px;height:38px}.chip span{font-size:10px}.chip.c10000 span,.chip.c50000 span{font-size:8px}.rfelt button{min-height:26px;font-size:9px}.rfelt-grid{grid-template-rows:repeat(3,minmax(26px,1fr))}}
+@media(max-width:360px){.pcard{width:64px;height:90px}.pcard.lg{width:70px;height:98px}.pcard .pc-pip{font-size:28px}.pcard.lg .pc-pip{font-size:32px}.chip{width:38px;height:38px}.chip span{font-size:10px}.chip.c10000 span,.chip.c50000 span{font-size:8px}.rfelt button{min-height:26px;font-size:9px}.rfelt-grid{grid-template-rows:repeat(3,minmax(26px,1fr))}.community-row .pcard.lg{width:54px;height:76px}.community-row .pcard.lg .pc-pip{font-size:24px}}
 @media (max-width:767px){
   .neon-roulette .vwheel,.neon-roulette .vwheel.outer{width:168px;height:168px}
   .neon-roulette .vwheel-scene{min-height:176px;padding:10px 0 4px}
@@ -351,6 +398,10 @@ body.chip-dragging .floor-body{touch-action:none}
   .vp-card{width:78px}
   .vp-card .pcard{width:78px;height:110px}
   .vp-card .pcard .pc-pip{font-size:36px}
+  .vp-hold-btn{min-width:68px;min-height:32px;font-size:12px}
+  .vp-mini{min-width:34px;height:44px;font-size:13px}
+  .vp-multi.compact{grid-template-columns:1fr;max-height:280px}
+  .vp-select{grid-template-columns:repeat(5,minmax(0,1fr))}
   .card-table .split-play{display:flex;flex-direction:column}
   .card-hands{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:18px}
   .card-hand{flex:1 1 220px}
