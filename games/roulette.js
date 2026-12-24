@@ -61,7 +61,9 @@
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, total(), slot.lastWin);
-        F.$('floorBody').className = 'floor-body felt-red';
+        F.$('floorBody').className = 'floor-body neon-roulette';
+        var cab = F.$('cabinet');
+        if (cab) cab.classList.add('neon-cab');
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
         UI.paintChips(F.$('floorBody'), slot.round ? (slot.lastBets || slot.bets) : slot.bets);
@@ -219,7 +221,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var cab = F.$('cabinet'); if (cab) cab.classList.remove('neon-cab'); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

@@ -488,6 +488,28 @@ eq('big 8 pays 1:1', M.resolveCraps({ big8: 500, place: {}, hard: {}, point: 6 }
 eq('ATS all tall pays 30:1 when complete', M.resolveCraps({ atsTall: { bet: 100, hits: { 8: 1, 9: 1, 10: 1, 11: 1 } }, place: {}, hard: {}, point: 6 }, [6, 6]).payout, 3100);
 eq('make em all pays 150:1', M.resolveCraps({ atsAll: { bet: 100, hits: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }, place: {}, hard: {}, point: 8 }, [6, 6]).payout, 15100);
 ok('ATS resets on 7', M.resolveCraps({ atsSmall: { bet: 100, hits: { 2: 1 } }, place: {}, hard: {}, point: 6 }, [3, 4]).keep.atsSmall.bet === 0);
+eq('crapless field 12 pays double', M.resolveCrapless({ field: 1000, place: {}, hard: {}, point: 0 }, [6, 6]).payout, 3000);
+eq('roll em all pays 155:1', M.resolveCrapless({ atsAll: { bet: 100, hits: { 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 8: 1, 9: 1, 10: 1, 11: 1 } }, place: {}, hard: {}, point: 8 }, [6, 6]).payout, 15600);
+[2, 3, 4, 5, 6, 8, 9, 10, 11, 12].forEach(function (n) {
+  var stake = (n === 6 || n === 8) ? 600 : 500;
+  var full = M.placePay(n, stake);
+  var dice = n === 2 ? [1, 1] : n === 3 ? [1, 2] : n === 4 ? [1, 3] : n === 5 ? [1, 4] : n === 6 ? [1, 5] : n === 8 ? [2, 6] : n === 9 ? [3, 6] : n === 10 ? [4, 6] : n === 11 ? [5, 6] : [6, 6];
+  var hit = M.resolveCrapless({ place: (function () { var o = {}; o[n] = stake; return o; })(), hard: {}, point: 7 === n ? 0 : 4, working: true }, dice);
+  eq('crapless place ' + n + ' profit only', hit.payout, full - stake);
+  ok('crapless place ' + n + ' stake stays up', hit.keep.place[n] === stake);
+});
+eq('crapless buy 2 pays 6:1 minus vig', M.buyPay(2, 1000, true), 1000 + 6000 - 300);
+eq('crapless buy 3 pays 3:1 minus vig', M.buyPay(3, 1000, true), 1000 + 3000 - 150);
+eq('crapless buy 11 pays 3:1 minus vig', M.buyPay(11, 1000, true), 1000 + 3000 - 150);
+eq('crapless buy 12 pays 6:1 minus vig', M.buyPay(12, 1000, true), 1000 + 6000 - 300);
+eq('bubble place 2 pays 11:2', M.placePay(2, 200), 200 + 1100);
+eq('bubble lay 11 pays 1:3 minus vig', M.layPay(11, 900), 900 + 300 - 15);
+eq('bubble lay 12 pays 1:6 minus vig', M.layPay(12, 600), 600 + 100 - 5);
+eq('easy hop 1-3 pays 15:1 plus stake', M.resolveCrapless({ hops: { '1-3': 100 }, place: {}, hard: {}, point: 0 }, [1, 3]).payout, 1600);
+eq('hard hop 4-4 pays 30:1 plus stake', M.resolveCrapless({ hops: { '4-4': 100 }, place: {}, hard: {}, point: 0 }, [4, 4]).payout, 3100);
+eq('pass come-out 7 preview net', M.crapsWinPreview({ pass: 500, place: {}, hard: {} }, false)[7], 500);
+eq('across skips the point', M.crapsAcrossNumbers(6).indexOf(6), -1);
+eq('across keeps ten numbers when off', M.crapsAcrossNumbers(0).length, 10);
 eq('crapless place 3 profit only', (function () {
   const s = M.emptyCrapsSlip(true);
   s.place[3] = 400;

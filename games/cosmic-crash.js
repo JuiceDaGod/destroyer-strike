@@ -53,20 +53,16 @@
         html += calloutHtml();
         html += '<div class="cosmic-hero">';
         html += '<div>';
-        html += '<div class="plinko" id="ccPlinko">';
-        for (var r = 0; r < 5; r++) {
-          html += '<div class="plinko-row">';
-          var cols = r % 2 ? 6 : 5;
-          for (var c = 0; c < cols; c++) html += '<i class="peg"></i>';
-          html += '</div>';
-        }
-        html += '<i class="dropball" id="ccBall" hidden></i></div>';
         html += UI.verticalWheel({
           id: 'ccWheel',
           pockets: UI.EURO,
           spinning: phase === 'drop' || phase === 'land',
           win: slot.lastPocket != null && !slot.round ? slot.lastPocket : (slot.round && slot.round.pocket != null ? slot.round.pocket : ''),
-          hub: 'VE'
+          hub: '',
+          pegs: true,
+          rocket: true,
+          plinkoId: 'ccPlinko',
+          ballId: 'ccBall'
         });
         html += '</div>';
         html += '<div class="rocket-bay' + (phase === 'rocket' ? ' live' : '') + (slot.round && slot.round.crashed ? ' crash' : '') + '" id="ccRocketBay">';
@@ -112,7 +108,9 @@
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, slot.round ? slot.round.wagered : total(), slot.lastWin);
-        F.$('floorBody').className = 'floor-body cosmic';
+        F.$('floorBody').className = 'floor-body cosmic neon-roulette';
+        var cab = F.$('cabinet');
+        if (cab) cab.classList.add('neon-cab');
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
         UI.paintChips(F.$('floorBody'), slot.round ? (slot.lastBets || slot.bets) : slot.bets);
@@ -416,7 +414,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { stopClimb(); if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { stopClimb(); if (window.VEChipDnd) VEChipDnd.clear(); var cab = F.$('cabinet'); if (cab) cab.classList.remove('neon-cab'); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

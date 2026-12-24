@@ -62,7 +62,7 @@ That is the real machine's bought-missile price: about 1.136 times the missile's
 
 Denominations are 1¢, 5¢, 25¢, $1, and $5. A prize of $2,000 or more on one game locks the machine for a hand pay: credits, a ticket, or cash to the pocket. The ATM dispenses any amount and records a $5.99 fee without taking it out of the cash. The marker covers up to $2,500 at 4%. The fee is recorded, and the principal is the debt. Ending a session keeps tickets, machine credits, and any unpaid marker.
 
-The service worker cache is `vegas-experience-v13`, so an installed copy picks up this floor. Bet taps, chip drops, 2X, and REPEAT clamp to the credits and table limits that actually fit. Card tables show larger cards, betting spots sit above the chip rack, and each side bet prints its odds with an info button for the full paytable.
+The service worker cache is `vegas-experience-v15`, so an installed copy picks up this floor. Bet taps, chip drops, 2X, and REPEAT clamp to the credits and table limits that actually fit. Card tables show larger cards, betting spots sit above the chip rack, and each side bet prints its odds with an info button for the full paytable. Roulette, Cosmic Crash, and Double Spin use a neon horizontal table with 0 and 00 on the left, numbers in three rows, and 2:1 boxes on the right.
 
 `node sim/games-test.js` checks every table-game paytable, roulette color and inside-bet map, Cosmic Crash lock-in versus crash-before-lock 35:1, Double Spin bonus 11:1, Place/Buy stay-up profit, Crapless Craps points on 2/3/11/12, Blackjack Trainer basic strategy, credit accounting, and the $2,000 hand-pay threshold.
 

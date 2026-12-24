@@ -25,14 +25,6 @@
       function stageHtml() {
         var phase = slot.round && slot.round.phase;
         var html = '<div class="cosmic-stage">';
-        html += '<div class="plinko" id="dsPlinko">';
-        for (var r = 0; r < 5; r++) {
-          html += '<div class="plinko-row">';
-          var cols = r % 2 ? 6 : 5;
-          for (var c = 0; c < cols; c++) html += '<i class="peg"></i>';
-          html += '</div>';
-        }
-        html += '<i class="dropball" id="dsBall" hidden></i></div>';
         if (phase === 'bonus' || phase === 'bonus-land') {
           html += UI.verticalWheel({
             dual: true,
@@ -46,7 +38,10 @@
             pockets: UI.DOUBLE,
             spinning: phase === 'drop' || phase === 'land',
             win: slot.lastPocket != null && !slot.round ? slot.lastPocket : '',
-            hub: 'VE'
+            hub: '',
+            pegs: true,
+            plinkoId: 'dsPlinko',
+            ballId: 'dsBall'
           });
         }
         html += '</div>';
@@ -82,7 +77,9 @@
       function render() {
         if (!F.$('floorBody')) return;
         F.paintMeters(api, slot, slot.round ? slot.round.wagered : total(), slot.lastWin);
-        F.$('floorBody').className = 'floor-body gilded';
+        F.$('floorBody').className = 'floor-body neon-roulette';
+        var cab = F.$('cabinet');
+        if (cab) cab.classList.add('neon-cab');
         F.$('floorBody').innerHTML = body();
         F.setActions(actions());
         UI.paintChips(F.$('floorBody'), slot.round ? (slot.lastBets || slot.bets) : slot.bets);
@@ -290,7 +287,7 @@
         canLeave: canLeave,
         prepareCashOut: prepareCashOut,
         render: render,
-        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var s = F.$('stage'); if (s) s.innerHTML = ''; }
+        shutdown: function () { if (window.VEChipDnd) VEChipDnd.clear(); var cab = F.$('cabinet'); if (cab) cab.classList.remove('neon-cab'); var s = F.$('stage'); if (s) s.innerHTML = ''; }
       };
     }
   });

@@ -129,35 +129,37 @@
     var european = !!opts.european;
     var bonus = !!opts.bonus;
     var html = '<div class="rfelt' + (bonus ? ' ds' : '') + (european ? ' euro' : '') + '" data-rfelt="1" data-euro="' + (european ? '1' : '0') + '" data-bonus="' + (bonus ? '1' : '0') + '" data-prefix="' + prefix + '">';
-    html += '<div class="rfelt-zero">';
-    if (european) {
-      html += spot(prefix + '-straight', ' data-n="0" data-num="0"', 'rz green' + (opts.multNumber === 0 ? ' cosmic-hit' : ''), '', '0', straightAmt(bets, 0), (opts.multNumber === 0 && opts.multiplier) ? '<i class="cosmic-badge">' + Math.floor(Number(opts.multiplier)).toLocaleString('en-US') + '×</i>' : '');
-    } else {
-      html += spot(prefix + '-straight', ' data-n="0" data-num="0"', 'rz green', '', '0', straightAmt(bets, 0));
-      html += spot(prefix + '-straight', ' data-n="00" data-num="00"', 'rz green', '', '00', straightAmt(bets, '00'));
-    }
-    html += '</div>';
     if (bonus) {
       html += spot(prefix + '-bonus', ' data-out="bonus"', 'bonus-spot', '', 'BONUS (11:1)', typeAmt(bets, 'bonus'));
     }
     html += '<div class="rfelt-board">';
-    html += '<div class="rfelt-gutter" data-gutter="1" aria-hidden="true"></div>';
+    html += '<div class="rfelt-zero">';
+    if (european) {
+      html += spot(prefix + '-straight', ' data-n="0" data-num="0"', 'rz green' + (opts.multNumber === 0 ? ' cosmic-hit' : ''), '', '0', straightAmt(bets, 0), (opts.multNumber === 0 && opts.multiplier) ? '<i class="cosmic-badge">' + Math.floor(Number(opts.multiplier)).toLocaleString('en-US') + '×</i>' : '');
+    } else {
+      html += spot(prefix + '-straight', ' data-n="00" data-num="00"', 'rz green', '', '00', straightAmt(bets, '00'));
+      html += spot(prefix + '-straight', ' data-n="0" data-num="0"', 'rz green', '', '0', straightAmt(bets, 0));
+    }
+    html += '</div>';
     html += '<div class="rfelt-grid">';
     for (var n = 1; n <= 36; n++) {
       var red = REDS[n];
       var extra = '';
+      var col = Math.floor((n - 1) / 3) + 1;
+      var row = 3 - ((n - 1) % 3);
       if (opts.multNumber === n && opts.multiplier) {
         extra = '<i class="cosmic-badge">' + Math.floor(Number(opts.multiplier)).toLocaleString('en-US') + '×</i>';
       }
-      html += spot(prefix + '-straight', ' data-n="' + n + '" data-num="' + n + '"', 'rn ' + (red ? 'red' : 'black') + (opts.multNumber === n ? ' cosmic-hit' : ''), '', String(n), straightAmt(bets, n), extra);
+      html += spot(prefix + '-straight', ' data-n="' + n + '" data-num="' + n + '"', 'rn ' + (red ? 'red' : 'black') + (opts.multNumber === n ? ' cosmic-hit' : ''), 'grid-column:' + col + ';grid-row:' + row, String(n), straightAmt(bets, n), extra);
     }
     html += '</div>';
-    html += '<div class="rfelt-chips" data-chips="1"></div>';
-    html += '</div>';
     html += '<div class="rfelt-cols">';
-    html += spot(prefix + '-col', ' data-n="1" data-out="column"', 'ro', '', '2:1', typeAmt(bets, 'column', 1));
-    html += spot(prefix + '-col', ' data-n="2" data-out="column"', 'ro', '', '2:1', typeAmt(bets, 'column', 2));
     html += spot(prefix + '-col', ' data-n="3" data-out="column"', 'ro', '', '2:1', typeAmt(bets, 'column', 3));
+    html += spot(prefix + '-col', ' data-n="2" data-out="column"', 'ro', '', '2:1', typeAmt(bets, 'column', 2));
+    html += spot(prefix + '-col', ' data-n="1" data-out="column"', 'ro', '', '2:1', typeAmt(bets, 'column', 1));
+    html += '</div>';
+    html += '<div class="rfelt-gutter" data-gutter="1" aria-hidden="true"></div>';
+    html += '<div class="rfelt-chips" data-chips="1"></div>';
     html += '</div>';
     html += '<div class="rfelt-doz">';
     html += spot(prefix + '-dozen', ' data-n="1" data-out="dozen"', 'ro', '', '1st 12', typeAmt(bets, 'dozen', 1));
@@ -194,7 +196,7 @@
     return Math.sqrt(dx * dx + dy * dy);
   }
   function edgeBand(size) {
-    return Math.max(11, Math.min(18, size * 0.34));
+    return Math.max(6, Math.min(14, size * 0.3));
   }
 
   function outsideBetFromEl(el) {
@@ -233,28 +235,28 @@
   function hitGutter(felt, x, y, cells) {
     var gutter = felt.querySelector('[data-gutter]');
     var gr = rectOf(gutter);
-    if (!gr || x < gr.left - 4 || x > gr.right + 6) return null;
+    if (!gr || y < gr.top - 8 || y > gr.bottom + 6 || x < gr.left - 4 || x > gr.right + 4) return null;
     var best = null;
     var bestD = 1e9;
-    var row;
-    for (row = 0; row < 12; row++) {
-      var cell = cells[String(row * 3 + 1)];
+    var col;
+    for (col = 0; col < 12; col++) {
+      var cell = cells[String(col * 3 + 1)];
       var r = rectOf(cell);
       if (!r) continue;
-      var cy = (r.top + r.bottom) / 2;
-      var d = Math.abs(y - cy);
-      if (d < bestD) { bestD = d; best = { row: row, r: r }; }
+      var cx = (r.left + r.right) / 2;
+      var d = Math.abs(x - cx);
+      if (d < bestD) { bestD = d; best = { col: col, r: r }; }
     }
     if (!best) return null;
-    var band = edgeBand(best.r.height);
-    if (best.row < 11) {
-      var next = rectOf(cells[String((best.row + 1) * 3 + 1)]);
+    var band = edgeBand(best.r.width);
+    if (best.col < 11) {
+      var next = rectOf(cells[String((best.col + 1) * 3 + 1)]);
       if (next) {
-        var boundary = (best.r.bottom + next.top) / 2;
-        if (Math.abs(y - boundary) <= band) return sixBet(best.row);
+        var boundary = (best.r.right + next.left) / 2;
+        if (Math.abs(x - boundary) <= band) return sixBet(best.col);
       }
     }
-    if (y >= best.r.top - 4 && y <= best.r.bottom + 4) return streetBet(best.row);
+    if (x >= best.r.left - 3 && x <= best.r.right + 3) return streetBet(best.col);
     return null;
   }
 
@@ -267,33 +269,31 @@
     if (!z0 || !n1) return null;
     var band = edgeBand(Math.min(z0.height, n1.height));
 
-    var row1Top = Math.min(n1.top, n2 ? n2.top : n1.top, n3 ? n3.top : n1.top);
+    var joinX = (Math.max(z0.right, z00 ? z00.right : z0.right) + n1.left) / 2;
     if (!european && z00) {
-      var splitX = (z0.right + z00.left) / 2;
-      if (Math.abs(x - splitX) <= band && y >= Math.min(z0.top, z00.top) && y <= Math.max(z0.bottom, z00.bottom) + 2) {
-        return splitBet(0, '00');
-      }
-      var joinY = (Math.max(z0.bottom, z00.bottom) + row1Top) / 2;
-      var midX = n2 ? (n2.left + n2.right) / 2 : (z0.right + z00.left) / 2;
-      if (Math.abs(y - joinY) <= band + 4 && Math.abs(x - midX) <= Math.max(band + 8, (n2 ? n2.width : 40) * 0.32)) {
+      var splitY = (z00.bottom + z0.top) / 2;
+      var midY = n2 ? (n2.top + n2.bottom) / 2 : (n1.top + n3.bottom) / 2;
+      if (Math.abs(x - joinX) <= band + 4 && Math.abs(y - midY) <= Math.max(band + 6, (n2 ? n2.height : 28) * 0.34)) {
         return { type: 'basket', nums: [0, '00', 1, 2, 3] };
       }
-      if (Math.abs(y - joinY) <= band + 4 || (y >= row1Top - 2 && y <= row1Top + band + 2)) {
-        if (n1 && x >= n1.left - 2 && x <= (n1.right + (n2 ? n2.left : n1.right)) / 2 + 2) return splitBet(0, 1);
-        if (n1 && n2 && Math.abs(x - (n1.right + n2.left) / 2) <= band + 2) return splitBet(0, 2);
-        if (n2 && n3 && Math.abs(x - (n2.right + n3.left) / 2) <= band + 2) return splitBet('00', 2);
-        if (n3 && x >= (n2.right + n3.left) / 2 && x <= n3.right + 2) return splitBet('00', 3);
+      if (Math.abs(y - splitY) <= band && x >= Math.min(z0.left, z00.left) && x <= Math.max(z0.right, z00.right) - 1) {
+        return splitBet(0, '00');
+      }
+      if (Math.abs(x - joinX) <= band + 4) {
+        if (n3 && y >= n3.top - 2 && y <= (n3.bottom + (n2 ? n2.top : n3.bottom)) / 2 + 2) return splitBet('00', 3);
+        if (n2 && n3 && Math.abs(y - (n3.bottom + n2.top) / 2) <= band + 2) return splitBet('00', 2);
+        if (n1 && n2 && Math.abs(y - (n2.bottom + n1.top) / 2) <= band + 2) return splitBet(0, 2);
+        if (n1 && y >= (n2 ? (n2.bottom + n1.top) / 2 : n1.top) && y <= n1.bottom + 2) return splitBet(0, 1);
       }
     } else {
-      var joinY2 = (z0.bottom + row1Top) / 2;
-      if (Math.abs(y - joinY2) <= band + 4 || (y >= row1Top - 2 && y <= row1Top + band + 2)) {
-        var c12 = n2 ? (n1.right + n2.left) / 2 : n1.right;
-        var c23 = n2 && n3 ? (n2.right + n3.left) / 2 : (n2 ? n2.right : n1.right);
-        if (Math.abs(x - c12) <= band + 3) return { type: 'trio', nums: [0, 1, 2] };
-        if (Math.abs(x - c23) <= band + 3) return { type: 'trio', nums: [0, 2, 3] };
-        if (n1 && x >= n1.left - 2 && x < c12) return splitBet(0, 1);
-        if (n2 && x >= c12 && x < c23) return splitBet(0, 2);
-        if (n3 && x >= c23 && x <= n3.right + 2) return splitBet(0, 3);
+      if (Math.abs(x - joinX) <= band + 4) {
+        var c32 = n2 && n3 ? (n3.bottom + n2.top) / 2 : n3.bottom;
+        var c21 = n1 && n2 ? (n2.bottom + n1.top) / 2 : n1.top;
+        if (Math.abs(y - c32) <= band + 3) return { type: 'trio', nums: [0, 2, 3] };
+        if (Math.abs(y - c21) <= band + 3) return { type: 'trio', nums: [0, 1, 2] };
+        if (n3 && y >= n3.top - 2 && y < c32) return splitBet(0, 3);
+        if (n2 && y >= c32 && y < c21) return splitBet(0, 2);
+        if (n1 && y >= c21 && y <= n1.bottom + 2) return splitBet(0, 1);
       }
     }
     if (contains(z0, x, y, 0)) return { type: 'straight', n: 0 };
@@ -336,21 +336,23 @@
     var nearR = r.right - x <= bandX;
     var nearT = y - r.top <= bandY;
     var nearB = r.bottom - y <= bandY;
-    var col = (hit.n - 1) % 3;
-    var row = Math.floor((hit.n - 1) / 3);
-    var horiz = (nearR && col < 2) || (nearL && col > 0);
-    var vert = (nearB && row < 11) || (nearT && row > 0);
+    var col = Math.floor((hit.n - 1) / 3);
+    var canLeft = col > 0;
+    var canRight = col < 11;
+    var canUp = hit.n % 3 !== 0;
+    var canDown = hit.n % 3 !== 1;
+    var horiz = (nearR && canRight) || (nearL && canLeft);
+    var vert = (nearT && canUp) || (nearB && canDown);
 
     if (horiz && vert) {
-      var baseCol = nearL && col > 0 ? col - 1 : col;
-      var baseRow = nearT && row > 0 ? row - 1 : row;
-      return cornerBet(baseRow * 3 + baseCol + 1);
+      var leftNum = nearL && canLeft ? hit.n - 3 : hit.n;
+      var lower = nearB && canDown ? leftNum - 1 : leftNum;
+      return cornerBet(lower);
     }
-    if (nearR && col < 2) return splitBet(hit.n, hit.n + 1);
-    if (nearL && col > 0) return splitBet(hit.n - 1, hit.n);
-    if (nearB && row < 11) return splitBet(hit.n, hit.n + 3);
-    if (nearT && row > 0) return splitBet(hit.n - 3, hit.n);
-    if (nearT && row === 0) return null;
+    if (nearR && canRight) return splitBet(hit.n, hit.n + 3);
+    if (nearL && canLeft) return splitBet(hit.n - 3, hit.n);
+    if (nearT && canUp) return splitBet(hit.n, hit.n + 1);
+    if (nearB && canDown) return splitBet(hit.n - 1, hit.n);
     return { type: 'straight', n: hit.n };
   }
 
@@ -399,7 +401,12 @@
         var first = cells[pocketKey(sortNums(bet.nums)[0])];
         var last = cells[pocketKey(sortNums(bet.nums)[bet.nums.length - 1])];
         var rf = rectOf(first), rl = rectOf(last);
-        if (gr && rf && rl) return rel({ x: (gr.left + gr.right) / 2, y: (rf.top + rl.bottom) / 2 });
+        if (gr && rf && rl) {
+          var six = bet.type === 'six';
+          var x = six ? (rf.right + rl.left) / 2 : (rf.left + rf.right) / 2;
+          if (six && rl.left < rf.left) x = (rl.right + rf.left) / 2;
+          return rel({ x: x, y: (gr.top + gr.bottom) / 2 });
+        }
       }
       var pts = bet.nums.map(function (n) { return mid(cells[pocketKey(n)]); }).filter(Boolean);
       if (pts.length) {
@@ -512,28 +519,48 @@
       if (a && b) return { x: (a.left + a.right + b.left + b.right) / 4, y: (a.top + a.bottom + b.top + b.bottom) / 4 };
     }
     if (spec.type === 'corner') {
-      var nums = sortNums(spec.nums);
-      var r0 = rectOf(cells[pocketKey(nums[0])]);
-      if (r0) return { x: r0.right, y: r0.bottom };
+      var rs = spec.nums.map(function (n) { return rectOf(cells[pocketKey(n)]); }).filter(Boolean);
+      if (rs.length === 4) {
+        return {
+          x: (Math.max(rs[0].left, rs[1].left, rs[2].left, rs[3].left) + Math.min(rs[0].right, rs[1].right, rs[2].right, rs[3].right)) / 2,
+          y: (Math.max(rs[0].top, rs[1].top, rs[2].top, rs[3].top) + Math.min(rs[0].bottom, rs[1].bottom, rs[2].bottom, rs[3].bottom)) / 2
+        };
+      }
     }
     if (spec.type === 'street' || spec.type === 'six') {
       var gutter = rectOf(felt.querySelector('[data-gutter]'));
       var first = rectOf(cells[pocketKey(sortNums(spec.nums)[0])]);
       var last = rectOf(cells[pocketKey(sortNums(spec.nums)[spec.nums.length - 1])]);
-      if (gutter && first && last) return { x: (gutter.left + gutter.right) / 2, y: (first.top + last.bottom) / 2 };
+      if (gutter && first && last) {
+        var six = spec.type === 'six';
+        var x = six ? (Math.min(first.right, last.right) + Math.max(first.left, last.left)) / 2 : (first.left + first.right) / 2;
+        if (six) x = (first.left < last.left ? first.right + last.left : last.right + first.left) / 2;
+        return { x: x, y: (gutter.top + gutter.bottom) / 2 };
+      }
     }
-    if (spec.type === 'trio' || spec.type === 'basket') {
+    if (spec.type === 'basket') {
       var z = rectOf(cells['0']);
+      var z00 = rectOf(cells['00']);
       var n2 = rectOf(cells['2']);
-      if (z && n2) return { x: (n2.left + n2.right) / 2, y: (z.bottom + n2.top) / 2 };
+      if (z && n2) {
+        var zeroRight = Math.max(z.right, z00 ? z00.right : z.right);
+        return { x: (zeroRight + n2.left) / 2, y: (n2.top + n2.bottom) / 2 };
+      }
+    }
+    if (spec.type === 'trio' && spec.nums) {
+      var trio = sortNums(spec.nums);
+      var za = rectOf(cells['0']);
+      var lo = rectOf(cells[String(trio[1])]);
+      var hi = rectOf(cells[String(trio[2])]);
+      if (za && lo && hi) return { x: (za.right + lo.left) / 2, y: (Math.min(lo.bottom, hi.bottom) + Math.max(lo.top, hi.top)) / 2 };
     }
     return null;
   }
 
   function pocketColor(p) {
     if (p === 'BONUS') return '#d4a017';
-    if (p === 0 || p === '00' || p === '0') return '#0a7a32';
-    return REDS[p] ? '#b01018' : '#161616';
+    if (p === 0 || p === '00' || p === '0') return '#00c978';
+    return REDS[p] ? '#e0143c' : '#0b1630';
   }
   function polar(cx, cy, r, deg) {
     var a = (deg - 90) * Math.PI / 180;
@@ -574,20 +601,20 @@
     var uid = 'w' + String(opts.hub || 've').replace(/\W/g, '') + pockets.length;
     var html = '<svg class="wheel-svg" viewBox="0 0 200 200" aria-hidden="true">';
     html += '<defs>'
-      + '<radialGradient id="' + uid + 'bowl" cx="38%" cy="32%" r="70%"><stop offset="0%" stop-color="#8a5428"/><stop offset="55%" stop-color="#4a2810"/><stop offset="100%" stop-color="#1a0c06"/></radialGradient>'
-      + '<linearGradient id="' + uid + 'brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff1b8"/><stop offset="45%" stop-color="#d4a03a"/><stop offset="100%" stop-color="#7a5410"/></linearGradient>'
-      + '<radialGradient id="' + uid + 'hub" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffe7a0"/><stop offset="55%" stop-color="#c8962a"/><stop offset="100%" stop-color="#5a3a08"/></radialGradient>'
+      + '<radialGradient id="' + uid + 'bowl" cx="38%" cy="32%" r="70%"><stop offset="0%" stop-color="#3a1a78"/><stop offset="55%" stop-color="#160c38"/><stop offset="100%" stop-color="#070414"/></radialGradient>'
+      + '<linearGradient id="' + uid + 'brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7af6ff"/><stop offset="45%" stop-color="#c46bff"/><stop offset="100%" stop-color="#ff4fd8"/></linearGradient>'
+      + '<radialGradient id="' + uid + 'hub" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#d8fbff"/><stop offset="55%" stop-color="#6a4cff"/><stop offset="100%" stop-color="#1a0a40"/></radialGradient>'
       + '</defs>';
     html += '<circle cx="100" cy="100" r="99" fill="url(#' + uid + 'bowl)"/>';
     html += '<circle cx="100" cy="100" r="95.5" fill="none" stroke="url(#' + uid + 'brass)" stroke-width="3.2"/>';
     html += '<circle cx="100" cy="100" r="93.2" fill="none" stroke="#ffe7a0" stroke-width="0.6" opacity=".55"/>';
     for (var led = 0; led < 24; led++) {
       var lp = polar(cx, cy, 96.6, led * 15);
-      html += '<circle class="wheel-led" cx="' + lp[0].toFixed(2) + '" cy="' + lp[1].toFixed(2) + '" r="1.15" fill="#fff6c8"/>';
+      html += '<circle class="wheel-led" cx="' + lp[0].toFixed(2) + '" cy="' + lp[1].toFixed(2) + '" r="1.25" fill="' + (led % 3 === 0 ? '#7af6ff' : led % 3 === 1 ? '#ff4fd8' : '#c46bff') + '"/>';
     }
     pockets.forEach(function (p, i) {
       var a0 = parts[i].a0, a1 = parts[i].a1;
-      html += '<path d="' + wedge(cx, cy, 58, 91, a0, a1) + '" fill="' + pocketColor(p) + '" stroke="#f0d78a" stroke-width="0.4"/>';
+      html += '<path d="' + wedge(cx, cy, 58, 91, a0, a1) + '" fill="' + pocketColor(p) + '" stroke="#9ef6ff" stroke-width="0.35"/>';
       var mid = (a0 + a1) / 2;
       var pos = polar(cx, cy, 76, mid);
       var rot = mid;
@@ -597,15 +624,15 @@
       var peg = polar(cx, cy, 54.5, a0);
       html += '<rect class="wheel-deflect" x="' + (peg[0] - 1.3).toFixed(2) + '" y="' + (peg[1] - 2.4).toFixed(2) + '" width="2.6" height="4.8" rx="0.6" transform="rotate(' + a0.toFixed(2) + ' ' + peg[0].toFixed(2) + ' ' + peg[1].toFixed(2) + ')" fill="url(#' + uid + 'brass)"/>';
     });
-    html += '<circle cx="100" cy="100" r="52" fill="#1a1008" stroke="url(#' + uid + 'brass)" stroke-width="2.4"/>';
+    html += '<circle cx="100" cy="100" r="52" fill="#0a0820" stroke="url(#' + uid + 'brass)" stroke-width="2.4"/>';
     for (var sp = 0; sp < 8; sp++) {
       var a = sp * 45;
       var s0 = polar(cx, cy, 24, a);
       var s1 = polar(cx, cy, 50, a);
-      html += '<line x1="' + s0[0].toFixed(2) + '" y1="' + s0[1].toFixed(2) + '" x2="' + s1[0].toFixed(2) + '" y2="' + s1[1].toFixed(2) + '" stroke="#e0b44a" stroke-width="1.6" opacity=".85"/>';
+      html += '<line x1="' + s0[0].toFixed(2) + '" y1="' + s0[1].toFixed(2) + '" x2="' + s1[0].toFixed(2) + '" y2="' + s1[1].toFixed(2) + '" stroke="#7af6ff" stroke-width="1.4" opacity=".8"/>';
     }
     html += '<circle cx="100" cy="100" r="23" fill="url(#' + uid + 'hub)" stroke="#fff1b8" stroke-width="1.2"/>';
-    html += '<circle cx="100" cy="100" r="16" fill="#2a1808" stroke="#e0b44a" stroke-width="1"/>';
+    html += '<circle cx="100" cy="100" r="16" fill="#12082c" stroke="#ff4fd8" stroke-width="1"/>';
     html += '<text class="wheel-hub" x="100" y="104">' + (opts.hub || 'VE') + '</text>';
     html += '</svg>';
     return html;
@@ -629,11 +656,22 @@
   function verticalWheel(opts) {
     var phaseSpin = opts.spinning ? ' spinning' : '';
     var html = '<div class="vwheel-scene' + (opts.dual ? ' dual' : '') + '">';
+    if (opts.rocket) html += '<i class="wheel-rocket" aria-hidden="true"></i>';
     if (opts.dual) {
       html += '<div class="vwheel outer numbered' + phaseSpin + '" id="' + (opts.outerId || 'dsOuter') + '">' + wheelSvg(opts.pockets, { hub: '' }) + '</div>';
       html += '<div class="vwheel inner numbered' + phaseSpin + '" id="' + (opts.innerId || 'dsInner') + '">' + wheelSvg(opts.pockets, { hub: '2X' }) + '</div>';
     } else {
       html += '<div class="vwheel numbered' + phaseSpin + '" id="' + (opts.id || 'vwheel') + '">' + wheelSvg(opts.pockets, { hub: opts.hub || 'VE' }) + '</div>';
+    }
+    if (opts.pegs && !opts.dual) {
+      html += '<div class="plinko wheel-pegs" id="' + (opts.plinkoId || 'plinko') + '">';
+      for (var r = 0; r < 5; r++) {
+        html += '<div class="plinko-row">';
+        var cols = r % 2 ? 6 : 5;
+        for (var c = 0; c < cols; c++) html += '<i class="peg"></i>';
+        html += '</div>';
+      }
+      html += '<i class="dropball" id="' + (opts.ballId || 'ball') + '" hidden></i></div>';
     }
     html += '<i class="vpointer"></i>' + calloutHtml(opts.win) + '</div>';
     return html;

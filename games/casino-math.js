@@ -269,6 +269,8 @@
     if (num === 4 || num === 10) return amount + Math.floor(amount * 9 / 5);
     if (num === 5 || num === 9) return amount + Math.floor(amount * 7 / 5);
     if (num === 6 || num === 8) return amount + Math.floor(amount * 7 / 6);
+    if (num === 2 || num === 12) return amount + Math.floor(amount * 11 / 2);
+    if (num === 3 || num === 11) return amount + Math.floor(amount * 11 / 4);
     return 0;
   }
   function oddsPay(point, amount, dont) {

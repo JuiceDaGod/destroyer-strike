@@ -498,6 +498,9 @@ async function auditBetting(page, origin, vp) {
     ok(vp.name + ' ' + game.id + ' has pass line', !!(await page.$('[data-dnd-spot="pass"]')));
     ok(vp.name + ' ' + game.id + ' has place 6', !!(await page.$('[data-dnd-spot="p6"]')));
     ok(vp.name + ' ' + game.id + ' has buy 6', !!(await page.$('[data-dnd-spot="b6"]')));
+    ok(vp.name + ' ' + game.id + ' has place 2', !!(await page.$('[data-dnd-spot="p2"]')));
+    ok(vp.name + ' ' + game.id + ' has place 12', !!(await page.$('[data-dnd-spot="p12"]')));
+    ok(vp.name + ' ' + game.id + ' has no seven box', !(await page.$('[data-dnd-spot="p7"]')));
     await tap(page, game.props);
     ok(vp.name + ' ' + game.id + ' props tab shows yo', !!(await page.$(game.yo)));
     ok(vp.name + ' ' + game.id + ' props tab shows ATS', !!(await page.$('[data-dnd-spot="atsAll"]')));
